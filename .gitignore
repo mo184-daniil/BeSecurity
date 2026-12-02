@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+.besecurity/
+SECURITY_TESTING_AUTHORIZATION.md

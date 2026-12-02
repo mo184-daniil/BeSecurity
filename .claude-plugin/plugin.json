@@ -1,0 +1,12 @@
+{
+  "name": "besecurity",
+  "displayName": "BeSecurity",
+  "version": "1.0.0",
+  "description": "Проверка безопасности своего сайта, SaaS или Telegram-бота: скрипты, аудит кода по чек-листу из 113 пунктов, атака на свой staging по файлу разрешения, план, исправления после «ок» и повторная проверка.",
+  "author": {
+    "name": "mo184-daniil"
+  },
+  "repository": "https://github.com/mo184-daniil/BeSecurity",
+  "license": "MIT",
+  "keywords": ["security", "audit", "pentest", "supabase", "nextjs", "telegram", "vps", "russian"]
+}
