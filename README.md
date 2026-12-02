@@ -1,5 +1,7 @@
 # BeSecurity
 
+[![Русский](https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-FB5E01?style=for-the-badge)](README.md) [![English](https://img.shields.io/badge/English-555555?style=for-the-badge)](README.en.md)
+
 Проверка безопасности **своего** сайта, SaaS или Telegram-бота с помощью ИИ-агента: сначала разведка и атака на себя, потом план, потом исправления по тому, что известно, и повторная проверка каждого исправленного пункта.
 
 Для тех, кто делает сервис с ИИ и не считает себя программистом. Работает в Claude Code, Codex и Cursor. Всё по-русски. Факты, версии и звёзды — на 02.12.2026.
@@ -114,3 +116,12 @@ scripts/                    check_secrets.mjs (Node 18+), check_site.py (Python 
 
 Рилсы, документация и бюллетени — [SOURCES.md](SOURCES.md). Чужие части и их лицензии — [THIRD_PARTY.md](THIRD_PARTY.md). Лицензия — [MIT](LICENSE).
 
+## Об авторе
+
+Привет! Я моушен-дизайнер, тимлид в performance-рекламе. Не программист: продукты собираю с ИИ-агентами — как и те, для кого этот набор.
+
+В Telegram-канале [беЦк](https://t.me/danil_betsk) рассказываю, как делаю продукты с ИИ, и выкладываю бесплатные материалы.
+
+[![Telegram: беЦк](https://img.shields.io/badge/Telegram-%D0%B1%D0%B5%D0%A6%D0%BA-26A5E4?logo=telegram&logoColor=white)](https://t.me/danil_betsk)
+
+Этот набор — один из шагов перед запуском: защита — [BeSecurity](https://github.com/mo184-daniil/BeSecurity), закон РФ — [BeRKN](https://github.com/mo184-daniil/BeRKN), SEO и продвижение — [BeSEO](https://github.com/mo184-daniil/BeSEO).

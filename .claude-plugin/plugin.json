@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "Проверка безопасности своего сайта, SaaS или Telegram-бота: скрипты, аудит кода по чек-листу из 113 пунктов, атака на свой staging по файлу разрешения, план, исправления после «ок» и повторная проверка.",
   "author": {
-    "name": "mo184-daniil"
+    "name": "mo184-daniil",
+    "url": "https://t.me/danil_betsk"
   },
   "repository": "https://github.com/mo184-daniil/BeSecurity",
   "license": "MIT",
