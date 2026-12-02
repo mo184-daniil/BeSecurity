@@ -10,15 +10,15 @@ For people who build services with AI and don't consider themselves programmers.
 
 | Stage | What happens | Who does it | What you get |
 |---|---|---|---|
-| 0. Scripts | Keys in files and git history, exposed `.env`, `.git`, backups, site headers — free, no AI tokens | `scripts/` | a report section |
-| 1. Audit | All the code against a 113-item checklist, read-only | auditor agent | `.besecurity/report-<date>.md` |
+| 0. Scripts | Keys in files and git history, exposed `.env`, `.git`, backups, headers, CSP, CORS, keys in page code — free, no AI tokens | `scripts/` | a report section |
+| 1. Audit | All the code, read-only: **quick** — the 26 most common holes, the report lists only what was found; **full** — a 113-item checklist | auditor agent | `.besecurity/report-<date>.md` |
 | 2. Attack | Optional: 12 manual attacks and AI pentesters — **only on your staging** (a copy of the site with test data) and with an authorization file | pentester agent | a report addendum |
 | 3. Plan | What to fix first, what the agent does, what you do yourself | main skill | `.besecurity/plan.md` |
 | 4. Fix | Only after your «ок» ("ok"), item by item | fixer agent | code changes + marks in the plan |
 | 5. Re-check | The same checks for what was fixed: closed or not | auditor | updated report |
 | Server | If you have your own VPS: SSH hardening without the risk of locking yourself out, only after «делай» ("go") | server agent | `.besecurity/server-<date>.md` |
 
-Before any change the agent **always stops** and waits for "ok". Add the `.besecurity/` folder to `.gitignore`.
+Before any change the agent **always stops** and waits for "ok". Reports live in the `.besecurity/` folder at the root of the working copy (if the agent runs in a git worktree — in the worktree, not in the main copy). The agent puts a `.gitignore` with a single `*` line inside it so reports never end up in git; alternatively, add `.besecurity/` to `.git/info/exclude` (local, just for you) or to `.gitignore` (for everyone).
 
 ## Installation
 
@@ -68,6 +68,7 @@ Open the AI in your project folder and say:
 |---|---|
 | `/besecurity` (in the plugin — `/besecurity:besecurity`) or "check my project's security before launch" | The whole pipeline: stages 0–3 and a stop before any changes |
 | "ok" or "ok 1, 3, 5" | Fixes the approved plan rows, then re-checks |
+| "quick security check" | The pipeline with a quick audit: 26 common holes instead of 113 items, fewer tokens |
 | "continue the security check" | Picks up where it stopped, using `.besecurity/state.md` |
 | "check for keys in git" | Stage 0 only |
 | "attack my staging" | Stage 2 — first you'll need an authorization file ([template](knowledge/templates/authorization.md)) |
@@ -81,11 +82,11 @@ From your project root (`<kit>` is the folder BeSecurity was copied into, e.g. `
 
 ```
 node <kit>/scripts/check_secrets.mjs --history     # keys in the whole git history
-python <kit>/scripts/check_site.py your-domain.com # exposed .env, .git, backups, Swagger, headers
+python <kit>/scripts/check_site.py your-domain.com # exposed .env, .git, backups, Swagger, headers, CORS
 npm audit --omit=dev                               # vulnerable packages (for Python: pip-audit)
 ```
 
-On Windows without the `python` command — use `py`. Then: Supabase → Advisors → Security (or Firebase → Rules) — there should be no errors. Found a key? **Rotate it with the provider first**, then deal with the code and the git history.
+On Windows without the `python` command — use `py`. The scripts set UTF-8 and unbuffered output themselves — no need for `PYTHONIOENCODING` or `python -u`. The site check takes up to 2.5 minutes, prints progress and gives up on a hanging site by itself. Exit code 1 means "problems found", not "the script crashed". Then: Supabase → Advisors → Security (or Firebase → Rules) — there should be no errors. Found a key? **Rotate it with the provider first**, then deal with the code and the git history.
 
 ## What's inside
 

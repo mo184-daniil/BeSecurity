@@ -4,7 +4,7 @@
 
 ### Д1 · Нет известных critical и high; Dependabot включён · высоко
 - **Должно быть:** в зависимостях нет известных уязвимостей уровня critical и high; включены Dependabot alerts (бывший Д7) — они бесплатны во всех планах GitHub.
-- **Как проверить:** `npm audit --omit=dev`; если OSV-Scanner уже стоит — `osv-scanner scan source -r .`; для Python — `pip-audit -r requirements.txt` (если стоит). GitHub → Settings → Code security → Dependabot alerts.
+- **Как проверить:** `npm audit --omit=dev`; если OSV-Scanner уже стоит — `osv-scanner scan source -r .`; для Python — `pip-audit -r requirements.txt` (если стоит). Dependabot alerts: агент, если `gh` уже стоит и вошёл, — `gh api repos/<владелец>/<репо>/vulnerability-alerts` (ответ 204 — включены, 404 — выключены или нет прав администратора); иначе человек: GitHub → Settings → Code security → Dependabot alerts.
 - **Как исправить:** обновить пакет до исправленной версии точечно; `npm audit fix --force` вслепую не запускать — он молча поднимает мажорные версии и ломает сборку. Мажорное обновление — только по согласию человека.
 - **Источник:** 20·18, 27·21, Р.
 
