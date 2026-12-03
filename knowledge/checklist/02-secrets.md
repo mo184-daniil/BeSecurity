@@ -1,10 +1,10 @@
 # 2. Ключи и секреты (К1–К12)
 
-> Нужна всегда. Главное правило группы: **нашёлся ключ — сначала перевыпусти его у провайдера**, потом разбирайся с кодом и историей git. Актуально на 02.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> Нужна всегда. Главное правило группы: **нашёлся ключ — сначала перевыпусти его у провайдера**, потом разбирайся с кодом и историей git. Актуально на 03.12.2026. Оглавление — [INDEX.md](INDEX.md).
 
 ### К1 · В файлах репозитория нет ключей · критично
 - **Должно быть:** ни одного секретного ключа в файлах проекта, которые попадут или уже попали в git. Git ещё нет — скрипт обходит файлы сам (без `node_modules`, `.git`, `.besecurity`, `.berkn`, `.beseo`) и пишет «истории git нет — проверены только файлы».
-- **Как проверить:** `node <набор>/scripts/check_secrets.mjs` → «✓ [К1] ключей в файлах репозитория нет». Скрипт знает ~18 шаблонов: ИИ-провайдеры, AWS, GitHub, Stripe, Supabase (`sb_secret_` и старый service_role), токен Telegram-бота, ЮKassa и CloudPayments по имени переменной и др.
+- **Как проверить:** `node <набор>/scripts/check_secrets.mjs` → «✓ [К1] ключей в файлах репозитория нет». Скрипт знает около 30 шаблонов по префиксу ключа: ИИ-провайдеры (OpenAI и совместимые `sk-…`, Anthropic, Groq, Perplexity, Hugging Face), AWS, GitHub, GitLab, Stripe, Supabase (`sb_secret_` и старый service_role), Google OAuth (`GOCSPX-`), npm, PyPI, DigitalOcean, Notion, Linear, токен Telegram-бота, ЮKassa и CloudPayments по имени переменной и др. Плюс общий шаблон: длинное случайное значение у переменной `*SECRET*`, `*TOKEN*`, `*API_KEY*` — «секрет по имени переменной», его агент открывает и решает сам. Пример в строке не прячет ключ: пропускается только само значение-заглушка (`EXAMPLE`, `xxxx`, `<…>`, `your_…`).
 - **Как исправить:** вынести значение в переменную окружения, в коде читать `process.env.X` / `os.environ["X"]`. Если ключ уже был в git — это утечка, дальше К3.
 - **Источник:** 27·2, 20·1, Р.
 
@@ -34,10 +34,10 @@
 
 ### К6 · Перед каждым коммитом срабатывает сторож ключей · средне
 - **Должно быть:** коммит с ключом не проходит.
-- **Как проверить:** `git config core.hooksPath` → `.githooks`, в `.githooks/pre-commit` вызывается `check_secrets.mjs --staged`.
-- **Как исправить:** скопировать `<набор>/scripts/check_secrets.mjs` в `.githooks/check_secrets.mjs` и поставить хук:
-  - bash: `mkdir -p .githooks && printf '#!/bin/sh\nnode .githooks/check_secrets.mjs --staged\n' > .githooks/pre-commit && chmod +x .githooks/pre-commit && git config core.hooksPath .githooks`
-  - PowerShell: ``New-Item -ItemType Directory -Force .githooks | Out-Null; Set-Content -NoNewline -Encoding ascii .githooks/pre-commit "#!/bin/sh`nnode .githooks/check_secrets.mjs --staged`n"; git config core.hooksPath .githooks``
+- **Как проверить:** где хуки — `git config core.hooksPath` (пусто — `.git/hooks`); ещё `.husky/`, `.pre-commit-config.yaml`, `lefthook.yml`. ✓, если перед коммитом запускается **любой** сканер секретов: `check_secrets.mjs --staged`, Gitleaks, Betterleaks, TruffleHog, detect-secrets или свой скрипт проекта (например `tools/net-klyuchey.mjs` — открой и убедись, что он смотрит именно то, что уйдёт в коммит). Буквально нашего скрипта не требуется.
+- **Как исправить:** скопировать `<набор>/scripts/check_secrets.mjs` в `.githooks/check_secrets.mjs` и **дописать** строку в хук. Хук уже есть — не затирай его: команды ниже создают файл, только если его нет, и добавляют строку в конец. Хук кончается на `exec …` или `exit 0` — перенеси строку выше: после них ничего не выполняется. `core.hooksPath` уже указывает на другую папку (`.husky`) — пиши в неё и `git config` не меняй.
+  - bash: `mkdir -p .githooks && { [ -f .githooks/pre-commit ] || printf '#!/bin/sh\n' > .githooks/pre-commit; } && { grep -q check_secrets .githooks/pre-commit || printf '\nnode .githooks/check_secrets.mjs --staged || exit 1\n' >> .githooks/pre-commit; } && chmod +x .githooks/pre-commit && git config core.hooksPath .githooks`
+  - PowerShell: ``New-Item -ItemType Directory -Force .githooks | Out-Null; $h = Join-Path $PWD '.githooks/pre-commit'; if (-not (Test-Path $h)) { [IO.File]::WriteAllText($h, "#!/bin/sh`n") }; if (-not (Select-String -Quiet check_secrets $h)) { [IO.File]::AppendAllText($h, "`nnode .githooks/check_secrets.mjs --staged || exit 1`n") }; git config core.hooksPath .githooks``
 - **Источник:** Р.
 
 ### К7 · GitHub не пропускает push с ключом · средне
@@ -67,6 +67,9 @@
 ### К11 · Токены и ключи не передаются в адресе · средне
 - **Должно быть:** нет `?token=`, `?key=`, `?secret=` в ссылках и запросах: адреса оседают в журналах прокси и истории браузера.
 - **Как проверить:** агент ищет такие параметры в коде и ссылках, в том числе токен бота в адресе вебхука (ТГ5).
+- **Как отличить** (не ✗):
+  - `https://api.telegram.org/bot<токен>/<метод>` — так устроен Bot API: ✓, если вызов идёт только с сервера и адрес не пишется в журналы (ТГ10). Но ссылку на файл `https://api.telegram.org/file/bot<токен>/<путь>` в браузер, HTML и ответы API отдавать нельзя: в ней токен бота. Файл скачивает сервер и отдаёт сам (ТГ4);
+  - отправитель уведомлений не умеет свои заголовки (например, AWS SNS шлёт на адрес вебхука как есть): секрет в адресе вебхука — ✓ с замечанием, если он длинный и случайный, не пишется в журналы и, где можно, проверяется подпись самого сообщения (у SNS — по документации «Verifying the signatures of Amazon SNS messages»).
 - **Как исправить:** передавать в заголовке (`Authorization`) или в теле POST.
 - **Источник:** Р.
 

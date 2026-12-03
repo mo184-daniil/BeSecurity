@@ -3,8 +3,8 @@
 > Нужна всегда. Скрипт: `python <набор>/scripts/check_site.py <домен>`; для Telegram Mini App — с флагом `--miniapp`. Скрипт смотрит З1–З4, З6, З7; ручные `curl` не нужны. Актуально на 03.12.2026. Оглавление — [INDEX.md](INDEX.md).
 
 ### З1 · HTTPS принудительно, HSTS · высоко
-- **Должно быть:** `http://` → 301 или 308 на `https://`, включён заголовок HSTS.
-- **Как проверить:** скрипт (смотрит и HSTS, и переход с http). Руками: `curl.exe -sI http://<домен>` → `Location: https://…`.
+- **Должно быть:** `http://` → 301 или 308 на `https://`, включён заголовок HSTS со сроком `max-age` не меньше полугода (15768000 секунд, порог MDN HTTP Observatory). `max-age=0` выключает HSTS.
+- **Как проверить:** скрипт (смотрит и HSTS, и переход с http; срок меньше полугода — «!», нет или `max-age=0` — ✗). Только для человека, агент не запускает: `curl.exe -sI http://<домен>` → `Location: https://…`.
 - **Как исправить:** включить переадресацию на HTTPS у хостинга или в прокси; заголовок `Strict-Transport-Security: max-age=63072000; includeSubDomains`.
 - **Источник:** 9·1, 27·4.
 
@@ -19,7 +19,7 @@
 ### З3 · CSP с `script-src` · средне
 - **Должно быть:** Content-Security-Policy с `script-src`, по возможности без `unsafe-inline`. Это страховка от XSS: по отчёту Veracode, ИИ-код не защищает от XSS в 86% тестовых задач.
 - **Как проверить:** скрипт (заголовок CSP главной: есть ли `script-src` или `default-src`, нет ли голого `'unsafe-inline'`). Глубже — MDN HTTP Observatory, раздел CSP. Агент: где задаётся CSP (`next.config`, middleware, `vercel.json`, nginx).
-- **Как исправить:** начать с `Content-Security-Policy-Report-Only`, посмотреть, что ломается, потом включить; для Next.js — nonce в middleware.
+- **Как исправить:** начать с `Content-Security-Policy-Report-Only`, посмотреть, что ломается, потом включить; для Next.js — nonce в middleware. Режим наблюдения (Report-Only) браузер не применяет: пока заголовок только такой, З3 «закрыто частично» — скрипт так и пишет. Закрыто — когда та же политика стоит в `Content-Security-Policy`.
 - **Источник:** 27·14, 27·7, Р.
 
 ### З4 · Флаги куки входа · средне

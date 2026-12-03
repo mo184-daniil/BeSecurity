@@ -11,7 +11,7 @@ For people who build services with AI and don't consider themselves programmers.
 | Stage | What happens | Who does it | What you get |
 |---|---|---|---|
 | 0. Scripts | Keys in files and git history, exposed `.env`, `.git`, backups, headers, CSP, CORS, keys in page code — free, no AI tokens | `scripts/` | a report section |
-| 1. Audit | All the code, read-only: **quick** — the 26 most common holes, the report lists only what was found; **full** — a 113-item checklist | auditor agent | `.besecurity/report-<date>.md` |
+| 1. Audit | All the code, read-only: **quick** — the 31 most common holes, the report lists only what was found, misses some; **full** — a 114-item checklist | auditor agent | `.besecurity/report-<date>.md` (a second audit on the same day — `report-<date>-2.md`) |
 | 2. Attack | Optional: 12 manual attacks and AI pentesters — **only on your staging** (a copy of the site with test data) and with an authorization file | pentester agent | a report addendum |
 | 3. Plan | What to fix first, what the agent does, what you do yourself | main skill | `.besecurity/plan.md` |
 | 4. Fix | Only after your «ок» ("ok"), item by item | fixer agent | code changes + marks in the plan |
@@ -68,7 +68,7 @@ Open the AI in your project folder and say:
 |---|---|
 | `/besecurity` (in the plugin — `/besecurity:besecurity`) or "check my project's security before launch" | The whole pipeline: stages 0–3 and a stop before any changes |
 | "ok" or "ok 1, 3, 5" | Fixes the approved plan rows, then re-checks |
-| "quick security check" | The pipeline with a quick audit: 26 common holes instead of 113 items, fewer tokens |
+| "quick security check" | The pipeline with a quick audit: 31 common holes instead of 114 items, fewer tokens, but misses some |
 | "continue the security check" | Picks up where it stopped, using `.besecurity/state.md` |
 | "check for keys in git" | Stage 0 only |
 | "attack my staging" | Stage 2 — first you'll need an authorization file ([template](knowledge/templates/authorization.md)) |
@@ -83,10 +83,10 @@ From your project root (`<kit>` is the folder BeSecurity was copied into, e.g. `
 ```
 node <kit>/scripts/check_secrets.mjs --history     # keys in the whole git history
 python <kit>/scripts/check_site.py your-domain.com # exposed .env, .git, backups, Swagger, headers, CORS
-npm audit --omit=dev                               # vulnerable packages (for Python: pip-audit)
+npm audit --omit=dev                               # vulnerable packages — in every folder with a package-lock.json
 ```
 
-On Windows without the `python` command — use `py`. The scripts set UTF-8 and unbuffered output themselves — no need for `PYTHONIOENCODING` or `python -u`. The site check takes up to 2.5 minutes, prints progress and gives up on a hanging site by itself. Exit code 1 means "problems found", not "the script crashed". Then: Supabase → Advisors → Security (or Firebase → Rules) — there should be no errors. Found a key? **Rotate it with the provider first**, then deal with the code and the git history.
+On Windows without the `python` command — use `py`. The scripts set UTF-8 and unbuffered output themselves — no need for `PYTHONIOENCODING` or `python -u`. The site check takes up to 2.5 minutes per domain, prints progress and gives up on a hanging site by itself. Several domains — one command per domain; an agent in Claude Code should run it with a 600000 ms timeout or in the background (by default the terminal cuts a command off after 2 minutes). For Python: `pip-audit -r requirements.txt --no-deps --disable-pip` — no package downloads, but only if every version is pinned (`package==version`). Exit code 1 means "problems found", not "the script crashed". Then: Supabase → Advisors → Security (or Firebase → Rules) — there should be no errors. Found a key? **Rotate it with the provider first**, then deal with the code and the git history.
 
 ## What's inside
 

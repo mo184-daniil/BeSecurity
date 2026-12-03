@@ -8,18 +8,25 @@
     python check_site.py example.com --short         # только проблемы, прогресс и итог (экономит токены агента)
     python check_site.py app.example.com --miniapp   # сайт — Telegram Mini App (правила фрейма другие)
     python check_site.py example.com --api /api/me   # ещё адрес своего API для проверки CORS (до 3 раз)
+    python check_site.py http://localhost:8000       # своё приложение, запущенное локально (до выкладки)
 
 В Windows, если команды python нет: py check_site.py example.com
 Кодировку и буфер скрипт настраивает сам: PYTHONIOENCODING и python -u не нужны, строки видны сразу,
 даже если вывод перенаправлен в файл.
 
+Один домен — до 150 с (--max-time). Агенту: запускай по одному домену на команду и с таймаутом команды
+10 минут (в Claude Code — timeout 600000) или в фоне: стандартные 2 минуты терминала проверку оборвут.
+
 Что проверяет (✓ — в порядке, ! — посмотреть, ✗ — дыра, ? — не проверено), в скобках — пункт чек-листа:
-  [З1] http → 301/308 на https; заголовок HSTS
+  [З1] http → 301/308 на https; заголовок HSTS с max-age не меньше полугода (15768000 с, как у MDN Observatory)
   [З2] X-Content-Type-Options: nosniff; защита от встраивания во фрейм; Referrer-Policy
        Обычный сайт: CSP frame-ancestors или X-Frame-Options.
        --miniapp: нужен CSP frame-ancestors с https://web.telegram.org и НЕТ X-Frame-Options —
        иначе Mini App в Telegram Web откроется пустым окном.
-  [З3] CSP главной: есть script-src (или default-src), нет голого 'unsafe-inline'
+  [З3] CSP главной: есть script-src (или default-src), нет голого 'unsafe-inline'.
+       script-src только в Content-Security-Policy-Report-Only — «закрыто частично»: режим наблюдения, не блокирует
+  Главная перенаправляет на другой домен (www → голый домен) — заголовки не оцениваются, смотри тот домен.
+  Главная закрыта паролем (401, 403) — заголовки не оценить, это «?», а не дыра (для staging так и надо).
   [З4] куки, которые главная ставит без входа: Secure и SameSite (куку входа агент смотрит по коду)
   [З6] CORS: запрос с Origin: https://evil.example к главной, /api/ и адресам из --api
   [З7] (по желанию) сервер не называет себя: Server, X-Powered-By
@@ -32,16 +39,21 @@
   [А6] карты исходников (.js.map) до 5 своих скриптов главной не лежат в открытую
   [К4] в коде главной и этих 5 скриптах нет секретных ключей (sk_live_, sk-ant-, sb_secret_, service_role…)
   [А8] /.well-known/security.txt со строками Contact: и Expires: (RFC 9116), срок не истёк
-  [—]  переход www ↔ голый домен (не защита, просто один адрес вместо двух)
+  [—]  переход www ↔ голый домен (не защита, просто один адрес вместо двух; только для домена второго уровня)
+
+Локально (http://localhost:ПОРТ, http://127.0.0.1:ПОРТ): те же шаги, кроме HSTS, перехода с http и www —
+их видно только на боевом домене. Так правку заголовков можно сверить до выкладки.
 
 Сколько запросов: до ~45 на домен, пауза 0,3 с перед каждым. Таймаут одного запроса — 8 с (--timeout),
 повтор — один и только если ответа не было. На домен — не больше 150 с (--max-time); 3 запроса подряд
-без ответа — остаток домена пропускается. Что не успели проверить, печатается строкой «?» со списком шагов.
+без ответа — остаток домена пропускается. Что не успели проверить, печатается строкой «?» со списком пунктов,
+и каждый непроверенный пункт считается в итоге отдельным «?».
 Перед каждым шагом печатается «· [N/9] …» — видно, что скрипт работает (и с --short тоже).
 
 Чего скрипт НЕ проверяет: куку входа после входа (З4 — по коду), правила базы (Б1–Б5), атаки (этап 2).
 
-Код выхода: 0 — нет ✗; 1 — есть ✗ (это находки на сайте, а не поломка скрипта); 2 — не указан домен.
+Код выхода: 0 — всё проверено, ✗ нет; 1 — есть ✗ (это находки на сайте, а не поломка скрипта);
+2 — не указан домен; 3 — ✗ нет, но проверка домена прервана: часть пунктов не проверена («?»).
 Нужен Python 3.10+, без сторонних библиотек.
 """
 import argparse
@@ -53,6 +65,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from urllib.parse import urljoin, urlsplit
 
 # Консоль Windows и перенаправленный вывод по умолчанию не в UTF-8: ✓, ═ и кириллица ломаются.
 # line_buffering — каждая строка уходит сразу, даже в файл или в другой процесс: прогресс виден.
@@ -69,6 +82,11 @@ SHORT = False
 TIMEOUT = 8.0
 MAX_TIME = 150.0
 requests_made = 0
+interrupted = False          # проверка хотя бы одного домена прервана → код выхода 3, если нет ✗
+ALL_DOMAINS: list[str] = []  # все домены из команды: переход на них — «в области»
+HSTS_MIN = 15768000          # полгода, порог MDN HTTP Observatory
+REDIRECTS = (301, 302, 303, 307, 308)
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]", "::1")
 
 # Секретные ключи, которым не место в браузере (К4). Публичные — Supabase anon и sb_publishable_, Firebase apiKey,
 # Stripe pk_ — не ищем: они видны по замыслу.
@@ -103,12 +121,26 @@ class Stop(Exception):
 
 
 class Domain:
-    def __init__(self) -> None:
+    def __init__(self, scheme: str = "https") -> None:
         self.deadline = time.monotonic() + MAX_TIME
         self.silent_in_row = 0
+        self.scheme = scheme  # http — только для своего приложения на localhost
 
 
 DOM: Domain | None = None
+
+
+def u(d: str, path: str = "/") -> str:
+    """Адрес на проверяемом домене: https://домен/путь (локально — http://localhost:порт/путь)."""
+    return f"{DOM.scheme if DOM else 'https'}://{d}{path}"
+
+
+def host_of(d: str) -> str:
+    return (urlsplit(f"//{d}").hostname or d).lower()
+
+
+def is_local(d: str) -> bool:
+    return host_of(d) in LOCAL_HOSTS or d.startswith("[::1]")
 
 
 def _read(r, limit: int, until: float) -> bytes:
@@ -174,7 +206,8 @@ def note(text: str) -> None:
 
 
 def mask(s: str) -> str:
-    return s[:2] + "…" if len(s) <= 10 else s[:6] + "…(" + str(len(s)) + " зн.)"
+    # Правило набора: тип и первые 4 символа.
+    return s[:2] + "…" if len(s) <= 10 else s[:4] + "…(" + str(len(s)) + " зн.)"
 
 
 # ─── шаги ────────────────────────────────────────────────────────────────────
@@ -207,16 +240,25 @@ def check_frame(h: dict, miniapp: bool) -> None:
         mark("✗", "З2", "защиты от встраивания нет: ни CSP frame-ancestors, ни X-Frame-Options")
 
 
+def script_src(csp: str):
+    return (re.search(r"(?:^|;)\s*script-src\s([^;]*)", csp, re.I)
+            or re.search(r"(?:^|;)\s*default-src\s([^;]*)", csp, re.I))
+
+
 def check_csp(h: dict) -> None:
     csp = h.get("content-security-policy", "")
-    src = (re.search(r"(?:^|;)\s*script-src\s([^;]*)", csp, re.I)
-           or re.search(r"(?:^|;)\s*default-src\s([^;]*)", csp, re.I))
+    src = script_src(csp)
+    ro = h.get("content-security-policy-report-only", "")
+    ro_src = script_src(ro)
+    partly = ("; script-src есть в Content-Security-Policy-Report-Only — закрыто частично: режим наблюдения, "
+              "браузер только сообщает о нарушениях. Нарушений в отчётах нет — включи тот же script-src "
+              "в основном заголовке Content-Security-Policy")
     if not csp:
-        tail = (" (есть только Report-Only — режим наблюдения, он ничего не блокирует)"
-                if h.get("content-security-policy-report-only") else "")
-        mark("!", "З3", f"Content-Security-Policy нет{tail} — страховка от XSS не включена")
+        tail = partly if ro_src else (" (есть только Report-Only без script-src)" if ro else "")
+        mark("!", "З3", f"Content-Security-Policy нет{tail}" + ("" if ro_src else " — страховка от XSS не включена"))
     elif not src:
-        mark("!", "З3", "CSP есть, но без script-src и default-src — скрипты с любых адресов разрешены")
+        mark("!", "З3", "CSP есть, но без script-src и default-src — скрипты с любых адресов разрешены"
+                        + (partly if ro_src else ""))
     elif "'unsafe-inline'" in src.group(1) and "'nonce-" not in src.group(1) and "'strict-dynamic'" not in src.group(1):
         mark("!", "З3", "CSP: в script-src есть 'unsafe-inline' — от внедрённого скрипта почти не защищает "
                         "(в Next.js — nonce в middleware)")
@@ -241,15 +283,70 @@ def check_cookies(set_cookies: list[str]) -> None:
         mark("✓", "З4", f"куки главной ({len(set_cookies)}) с Secure и SameSite")
 
 
+def in_scope(host: str, d: str) -> bool:
+    """Переход в области: тот же домен, его пара с www или без, другой домен из этой же команды."""
+    mine = host_of(d)
+    pair = mine[4:] if mine.startswith("www.") else f"www.{mine}"
+    return host in (mine, pair) or host in {host_of(x) for x in ALL_DOMAINS}
+
+
+def check_hsts(h: dict) -> None:
+    hsts = h.get("strict-transport-security", "")
+    m = re.search(r"max-age\s*=\s*\"?(\d+)", hsts, re.I)
+    if not hsts:
+        mark("✗", "З1", "Strict-Transport-Security: НЕТ")
+    elif not m:
+        mark("✗", "З1", f"Strict-Transport-Security: {hsts} — нет max-age, браузер заголовок не примет")
+    elif int(m.group(1)) == 0:
+        mark("✗", "З1", f"Strict-Transport-Security: {hsts} — max-age=0 выключает HSTS")
+    elif int(m.group(1)) < HSTS_MIN:
+        mark("!", "З1", f"Strict-Transport-Security: {hsts} — меньше полугода ({HSTS_MIN} с): "
+                        "браузер быстро забудет; лучше max-age=63072000")
+    else:
+        mark("✓", "З1", f"Strict-Transport-Security: {hsts}")
+
+
 def step_home(d: str, miniapp: bool, ctx: dict) -> None:
-    # Главная: заголовки, куки и список скриптов — одним GET.
-    code, h, home = fetch(f"https://{d}/")
-    ctx.update(home_code=code, home_h=h, home=home)
+    # Главная: заголовки, куки и список скриптов — одним GET. Переход внутри того же домена (/ → /ru/)
+    # проходим (до 3 раз), чтобы оценить настоящую страницу, а не ответ-переадресацию.
+    url = u(d)
+    code, h, home = fetch(url)
+    for _ in range(3):
+        if code not in REDIRECTS:
+            break
+        nxt = urljoin(url, h.get("location", ""))
+        p = urlsplit(nxt)
+        if (p.hostname or "").lower() != host_of(d) or p.scheme != urlsplit(url).scheme:
+            break
+        url = nxt
+        code, h, home = fetch(url)
+    ctx.update(home_code=code, home_h=h, home=home, home_url=url)
     if code == 0:
-        mark("✗", "З1", f"https://{d}/ не отвечает: {home[:100]}")
+        mark("✗", "З1", f"{u(d)} не отвечает: {home[:100]}")
         raise Stop("главная не открылась — остальное проверять бессмысленно")
-    mark("✓" if "max-age" in h.get("strict-transport-security", "") else "✗", "З1",
-         f"Strict-Transport-Security: {h.get('strict-transport-security', 'НЕТ')}")
+    if code in REDIRECTS:
+        loc = urljoin(url, h.get("location", ""))
+        target = (urlsplit(loc).hostname or "").lower()
+        ctx["moved"] = target or loc
+        if loc.startswith("http://"):
+            mark("✗", "З1", f"главная {url} → {code} {loc} — переход с https на http")
+        elif in_scope(target, d):
+            tail = "" if target in {host_of(x) for x in ALL_DOMAINS} else f": запусти скрипт и для {target}"
+            mark("!", "З1", f"главная → {code} {loc}: домен перенаправляет на {target} — заголовки, скрипты "
+                            f"и security.txt здесь не оцениваю, смотри {target}{tail}")
+        else:
+            mark("!", "З1", f"главная → {code} {loc}: переход на другой адрес ({target}) — проверь, что он твой; "
+                            "скрипт туда не ходит")
+        return
+    if code in (401, 403):
+        ctx["locked"] = True
+        mark("?", "З1", f"главная → {code}: сайт закрыт паролем — заголовки, CSP, куки, скрипты и security.txt "
+                        "не оценить (З1–З4, А6, К4, А8). Для staging это нормально (А7); боевой домен проверяй открытым")
+        return
+    if DOM and DOM.scheme == "http":
+        note("локально по http: HSTS и переход с http не проверяются — их смотри на боевом домене после выкладки")
+    else:
+        check_hsts(h)
     mark("✓" if h.get("x-content-type-options", "").lower() == "nosniff" else "✗", "З2",
          f"X-Content-Type-Options: {h.get('x-content-type-options', 'НЕТ')}")
     check_frame(h, miniapp)
@@ -263,6 +360,9 @@ def step_home(d: str, miniapp: bool, ctx: dict) -> None:
 
 def step_http(d: str, miniapp: bool, ctx: dict) -> None:
     # http → https. Один заход: закрытый порт 80 — тоже нормальный вариант.
+    if DOM and DOM.scheme == "http":
+        note("локально: переход с http не проверяется")
+        return
     c80, h80, _ = fetch(f"http://{d}/", tries=1, quiet_ok=True)
     loc = h80.get("location", "")
     if c80 in (301, 308) and loc.startswith("https://"):
@@ -287,7 +387,7 @@ def step_files(d: str, miniapp: bool, ctx: dict) -> None:
     ]
     for item, paths, is_leak in checks:
         for path in paths:
-            c, _, body = fetch(f"https://{d}{path}")
+            c, _, body = fetch(u(d, path))
             if c == 200 and is_leak(body):
                 tip = " — срочно убери и перевыпусти все ключи из файла" if item == "А1" else ""
                 mark("✗", item, f"{path} → {c} ОТДАЁТ СОДЕРЖИМОЕ{tip}")
@@ -299,9 +399,12 @@ def step_files(d: str, miniapp: bool, ctx: dict) -> None:
 
 def step_dot(d: str, miniapp: bool, ctx: dict) -> None:
     junk = "".join(random.choices(string.ascii_lowercase + string.digits, k=8))
-    c, h, body = fetch(f"https://{d}/.besecurity-{junk}", tries=1, limit=2000, quiet_ok=True)
-    if c in (400, 403, 404, 410, 444):
+    c, h, body = fetch(u(d, f"/.besecurity-{junk}"), tries=1, limit=2000, quiet_ok=True)
+    moved = ctx.get("moved", "")
+    if c in (400, 401, 403, 404, 410, 444):
         mark("✓", "А4", f"случайный адрес с точкой → {c}: до приложения не доходит")
+    elif c in REDIRECTS and moved and (urlsplit(h.get("location", "")).hostname or "").lower() == moved:
+        mark("✓", "А4", f"случайный адрес с точкой → {c} на {moved}: домен целиком перенаправляет, проверка — там")
     elif c == 0:
         mark("✓", "А4", "случайный адрес с точкой → соединение оборвано (так делает return 444 в nginx)")
     elif c == 200:
@@ -316,8 +419,8 @@ def step_backups(d: str, miniapp: bool, ctx: dict) -> None:
     # HEAD, чтобы не качать архив целиком; HTML-заглушка SPA с кодом 200 — не утечка.
     found_bak = []
     for path in ("/backup.zip", "/backup.tar.gz", "/backup.sql", "/db.sql", "/dump.sql", "/database.sql",
-                 "/site.zip", "/www.zip", f"/{d.split('.')[0]}.zip"):
-        c, hh, _ = fetch(f"https://{d}{path}", "HEAD", tries=1)
+                 "/site.zip", "/www.zip", f"/{host_of(d).split('.')[0]}.zip"):
+        c, hh, _ = fetch(u(d, path), "HEAD", tries=1)
         if c == 200 and "text/html" not in hh.get("content-type", ""):
             found_bak.append(f"{path} ({hh.get('content-length', '?')} байт)")
     mark("✗" if found_bak else "✓", "А3",
@@ -336,12 +439,16 @@ def find_secrets(text: str) -> list[str]:
 
 def step_js(d: str, miniapp: bool, ctx: dict) -> None:
     # Свои скрипты главной: открытые карты исходников (А6) и секретные ключи в коде (К4).
+    if ctx.get("moved") or ctx.get("locked"):
+        note("главная перенаправляет или закрыта паролем — свои скрипты не ищу (А6, К4 смотри на основном домене)")
+        return
     home = ctx.get("home", "")
+    base = ctx.get("home_url") or u(d)
     srcs: list[str] = []
     for s in re.findall(r'<script\b[^>]*\bsrc=["\']([^"\']+\.js)(?:\?[^"\']*)?["\']', home):
         if s.startswith("//") or (s.startswith("http") and d not in s):
             continue  # чужой CDN — не наш
-        url = s if s.startswith("http") else f"https://{d}{s if s.startswith('/') else '/' + s}"
+        url = urljoin(base, s)
         if url not in srcs:
             srcs.append(url)
     leaks = [f"код главной: {x}" for x in find_secrets(home)]
@@ -363,16 +470,19 @@ def step_js(d: str, miniapp: bool, ctx: dict) -> None:
     if leaks:
         mark("✗", "К4", "СЕКРЕТНЫЙ КЛЮЧ В БРАУЗЕРЕ: " + "; ".join(leaks[:5])
                         + " — сначала перевыпусти ключ (К3), потом убери его из клиентского кода")
-    else:
+    elif srcs:
         mark("✓", "К4", f"секретных ключей нет в коде главной и {len(srcs[:5])} своих скриптах "
                         "(остальные страницы — по коду, агент)")
+    else:
+        mark("?", "К4", "в HTML главной секретных ключей нет, но своих .js на ней не нашлось — скрипты не проверены "
+                        "(агент — по коду фронтенда)")
 
 
 def step_cors(d: str, miniapp: bool, ctx: dict) -> None:
     holes, soft, seen = [], [], []
     for path in ["/", "/api/"] + ctx.get("api", []):
         path = path if path.startswith("/") else "/" + path
-        c, h, _ = fetch(f"https://{d}{path}", headers={"Origin": EVIL}, limit=2000)
+        c, h, _ = fetch(u(d, path), headers={"Origin": EVIL}, limit=2000)
         if c == 0:
             continue
         seen.append(path)
@@ -396,7 +506,10 @@ def step_cors(d: str, miniapp: bool, ctx: dict) -> None:
 
 
 def step_sectxt(d: str, miniapp: bool, ctx: dict) -> None:
-    code, _, body = fetch(f"https://{d}/.well-known/security.txt")
+    if ctx.get("moved") or ctx.get("locked"):
+        note("главная перенаправляет или закрыта паролем — security.txt смотри на основном домене")
+        return
+    code, _, body = fetch(u(d, "/.well-known/security.txt"))
     has_contact = code == 200 and re.search(r"(?im)^contact:\s*\S+", body)
     exp = re.search(r"(?im)^expires:\s*(\S+)", body) if code == 200 else None
     if not has_contact:
@@ -422,6 +535,12 @@ def step_sectxt(d: str, miniapp: bool, ctx: dict) -> None:
 
 
 def step_www(d: str, miniapp: bool, ctx: dict) -> None:
+    # Пара с www бывает только у домена второго уровня (example.com ↔ www.example.com). У поддомена
+    # (test.example.com) и у localhost её нет — www.test.example.com не проверяем.
+    bare = d[4:] if d.startswith("www.") else d
+    if (DOM and DOM.scheme == "http") or is_local(d) or bare.count(".") != 1:
+        note("www: только для домена второго уровня — здесь не проверяется")
+        return
     code, h = ctx.get("home_code", 0), ctx.get("home_h", {})
     other = d[4:] if d.startswith("www.") else f"www.{d}"
     c_o, h_o, _ = fetch(f"https://{other}/", "HEAD", tries=1, quiet_ok=True)
@@ -448,23 +567,44 @@ STEPS = [
 ]
 
 
-def security(d: str, miniapp: bool, api: list[str]) -> None:
-    global DOM
-    print(f"\n{d}")
-    DOM = Domain()
+def security(d: str, miniapp: bool, api: list[str], scheme: str = "https") -> None:
+    global DOM, interrupted
+    print(f"\n{d}" + (" (локально, http)" if scheme == "http" else ""))
+    DOM = Domain(scheme)
     ctx: dict = {"api": api}
     for n, (title, fn, _items) in enumerate(STEPS, 1):
         print(f"  · [{n}/{len(STEPS)}] {title}…")
         try:
             fn(d, miniapp, ctx)
         except Stop as e:
+            interrupted = True
             done_here = fn is step_home and ctx.get("home_code") == 0  # ✗ по главной уже напечатан
-            rest = [f"{t} ({i})" for t, _, i in STEPS[n if done_here else n - 1:]]
-            mark("?", "—", f"проверка домена прервана: {e}." + (f" Не проверено (или не до конца): {'; '.join(rest)}" if rest else ""))
+            left = STEPS[n if done_here else n - 1:]
+            rest = [f"{t} ({i})" for t, _, i in left]
+            ids = [x for _, _, i in left for x in i.split() if x != "—"]
+            totals["?"] += len(ids)  # каждый непроверенный пункт — отдельный «?»
+            print(f"  ? [—] проверка домена прервана: {e}."
+                  + (f" Не проверено (или не до конца), пунктов {len(ids)}: {'; '.join(rest)}" if rest else ""))
             print("      то, что напечатано выше, — настоящий результат; остальное перезапусти позже "
                   "или с большим --timeout / --max-time")
             break
     DOM = None
+
+
+def parse_target(raw: str) -> tuple[str, str]:
+    """→ (домен[:порт], схема). http — только для localhost: боевой сайт проверяется по https."""
+    x = raw.strip().rstrip("/")
+    scheme = "https"
+    if x.startswith("http://"):
+        x = x[7:]
+        if is_local(x.split("/")[0]):
+            scheme = "http"
+    elif x.startswith("https://"):
+        x = x[8:]
+    x = x.split("/")[0]
+    if is_local(x):
+        scheme = "http"
+    return x, scheme
 
 
 def main() -> None:
@@ -474,7 +614,8 @@ def main() -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("domains", nargs="*", help="свой домен (один или несколько), без https://")
+    p.add_argument("domains", nargs="*",
+                   help="свой домен (один или несколько), без https://; локально — http://localhost:ПОРТ")
     p.add_argument("--short", action="store_true", help="печатать только проблемы, прогресс и итог")
     p.add_argument("--miniapp", action="store_true",
                    help="сайт — Telegram Mini App: проверять frame-ancestors https://web.telegram.org без X-Frame-Options")
@@ -489,14 +630,19 @@ def main() -> None:
         p.print_help()
         sys.exit(2)
     SHORT, TIMEOUT, MAX_TIME = a.short, max(1.0, a.timeout), max(10.0, a.max_time)
-    domains = [x.replace("https://", "").replace("http://", "").strip("/") for x in a.domains]
+    targets = [parse_target(x) for x in a.domains]
+    ALL_DOMAINS.extend(d for d, _ in targets)
     print("═══ ЗАЩИТА (пассивно, только GET и HEAD)")
-    for d in domains:
-        security(d, a.miniapp, a.api[:3])
+    for d, scheme in targets:
+        security(d, a.miniapp, a.api[:3], scheme)
     print(f"\nитог: ✓ {totals['✓']}   ! {totals['!']}   ✗ {totals['✗']}   ? {totals['?']}   (запросов: {requests_made})")
     if totals["✗"]:
         print("код выхода 1: на сайте нашлись ✗ — это находки, а не поломка скрипта")
-    sys.exit(1 if totals["✗"] else 0)
+        sys.exit(1)
+    if interrupted:
+        print("код выхода 3: ✗ нет, но проверка прервана — пункты «?» выше не проверены, это не «всё в порядке»")
+        sys.exit(3)
+    sys.exit(0)
 
 
 if __name__ == "__main__":
