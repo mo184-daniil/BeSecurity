@@ -15,6 +15,7 @@
 | Шаблоны отчёта, плана, состояния, разрешения | `knowledge/templates/` |
 | Скрипты (Node 18+, Python 3.10+) | `scripts/check_secrets.mjs`, `scripts/check_site.py` |
 | Агенты (только Claude Code) | `agents/` |
+| Тесты самого набора (нужны, только когда правишь набор) | `tests/`, запуск из корня набора: `python -m unittest discover -s tests -v`; подробнее — `CLAUDE.md` |
 
 ## Конвейер
 

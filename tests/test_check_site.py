@@ -1,0 +1,233 @@
+"""Тесты scripts/check_site.py на маленьких сайтах на 127.0.0.1 (helpers.LocalSite), без интернета.
+
+Скрипт проверяет локальный сайт по http://127.0.0.1:ПОРТ — так же, как боевой, кроме HSTS, перехода с http и www.
+Поэтому HSTS проверяется вызовом функции check_hsts из самого скрипта, остальное — запуском через subprocess.
+Скрипт бережёт сайт (пауза 0,3 с перед запросом), один прогон — несколько секунд, поэтому все прогоны
+запускаются разом в setUpClass, а тесты только читают результаты. Содержимое «утёкших» файлов фальшивое.
+"""
+import contextlib
+import importlib.util
+import io
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+
+from helpers import CHECK_SITE, LocalSite, run_check_site
+
+GOOD_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; frame-ancestors 'none'",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Type": "text/html; charset=utf-8",
+}
+HOME = '<!doctype html><html><head><script src="/app.js"></script></head><body>ok</body></html>'
+SECURITY_TXT = "Contact: mailto:security@example.invalid\nExpires: 2099-12-31T23:59:59Z\n"
+NOT_FOUND = (404, {}, "not found")
+LOCKED = (401, {"WWW-Authenticate": 'Basic realm="staging"'}, "auth required")
+SPA = (200, {"Content-Type": "text/html"}, "<html>spa</html>")
+
+
+def good_routes(**extra) -> dict:
+    routes = {
+        "/": (200, GOOD_HEADERS, HOME),
+        "/app.js": (200, {"Content-Type": "text/javascript"}, "console.log('ok');"),
+        "/.well-known/security.txt": (200, {"Content-Type": "text/plain"}, SECURITY_TXT),
+    }
+    routes.update(extra)
+    return routes
+
+
+def moved(path: str):
+    return 302, {"Location": "https://elsewhere.example" + path}, ""
+
+
+REPORT_ONLY = {k: v for k, v in GOOD_HEADERS.items() if k != "Content-Security-Policy"}
+REPORT_ONLY.update({"X-Frame-Options": "DENY",
+                    "Content-Security-Policy-Report-Only": "default-src 'self'; script-src 'self'"})
+
+# сайт: (адреса, ответ на остальные адреса)
+SITES = {
+    "good": (good_routes(), NOT_FOUND),
+    "bare": (good_routes(**{"/": (200, {"Content-Type": "text/html"}, "<html>plain</html>")}), NOT_FOUND),
+    "report_only": (good_routes(**{"/": (200, REPORT_ONLY, HOME)}), NOT_FOUND),
+    "locked": ({}, LOCKED),
+    "moved": ({"/.besecurity-*": moved("/.besecurity-x"), "/": moved("/")}, moved("/any")),
+    "same_host": (good_routes(**{"/": (301, {"Location": "/ru/"}, ""), "/ru/": (200, GOOD_HEADERS, HOME)}),
+                  NOT_FOUND),
+    "leaky": (good_routes(**{
+        "/.git/HEAD": (200, {"Content-Type": "text/plain"}, "ref: refs/heads/main\n"),
+        "/.env": (200, {"Content-Type": "text/plain"}, "APP_MODE=production\nAPP_NAME=demo\n"),
+    }), NOT_FOUND),
+    "spa": ({"/": (200, GOOD_HEADERS, HOME), "/app.js": (200, {}, "x=1")}, SPA),
+    "one_hang": (good_routes(**{"/.git/HEAD": "hang"}), NOT_FOUND),
+    "all_hang": ({"/": (200, GOOD_HEADERS, HOME)}, "hang"),
+    "many": (good_routes(**{
+        "/.git/config": (200, {}, "[core]\n\trepositoryformatversion = 0\n"),
+        "/openapi.json": (200, {"Content-Type": "application/json"}, '{"openapi": "3.0.0"}'),
+        "/backup.zip": (200, {"Content-Type": "application/zip"}, "PK"),
+        "/app.js.map": (200, {}, '{"version":3,"sources":["a.ts"]}'),
+    }), NOT_FOUND),
+}
+
+# прогон: (сайт, флаги)
+RUNS = {
+    "good": ("good", ()),
+    "good_short": ("good", ("--short",)),
+    "bare": ("bare", ()),
+    "report_only": ("report_only", ()),
+    "locked": ("locked", ()),
+    "moved": ("moved", ()),
+    "same_host": ("same_host", ()),
+    "leaky": ("leaky", ()),
+    "spa": ("spa", ()),
+    "one_hang": ("one_hang", ("--timeout", "1")),
+    "all_hang": ("all_hang", ("--timeout", "1", "--max-time", "60")),
+    "workers1": ("many", ("--workers", "1")),
+    "workers4": ("many", ("--workers", "4")),
+}
+
+
+class SiteChecks(unittest.TestCase):
+    runs: dict = {}
+
+    @classmethod
+    def setUpClass(cls):
+        with contextlib.ExitStack() as stack:
+            sites = {name: stack.enter_context(LocalSite(routes, default))
+                     for name, (routes, default) in SITES.items()}
+            with ThreadPoolExecutor(max_workers=len(RUNS)) as pool:
+                futures = {name: pool.submit(run_check_site, sites[site].url, *flags)
+                           for name, (site, flags) in RUNS.items()}
+                cls.runs = {name: f.result() for name, f in futures.items()}
+
+    def test_good_headers(self):
+        r = self.runs["good"]
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual((r.totals["!"], r.totals["✗"], r.totals["?"]), (0, 0, 0), r)
+        for item in ("З2", "З3", "З4", "З6", "А1", "А2", "А3", "А4", "А5", "А6", "К4", "А8"):
+            self.assertIn("✓", r.signs(item), f"нет ✓ по {item}\n{r}")
+        self.assertIn("(локально, http)", r.out)
+
+    def test_short_hides_ok_lines_but_counts_them(self):
+        r = self.runs["good_short"]
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(r.marks, [], r)
+        self.assertEqual(r.totals, self.runs["good"].totals, r)
+        self.assertIn("· [9/9]", r.out)
+
+    def test_no_security_headers(self):
+        r = self.runs["bare"]
+        self.assertEqual(r.code, 1, r)  # есть ✗ — код 1
+        self.assertTrue(r.has("✗", "З2", "X-Content-Type-Options: НЕТ"), r)
+        self.assertTrue(r.has("✗", "З2", "защиты от встраивания нет"), r)
+        self.assertTrue(r.has("!", "З2", "Referrer-Policy: НЕТ"), r)
+        self.assertTrue(r.has("!", "З3", "Content-Security-Policy нет"), r)
+        self.assertTrue(r.has("!", "А6", "не нашлось своих .js"), r)
+        self.assertTrue(r.has("?", "К4"), r)
+
+    def test_csp_report_only_is_partial(self):
+        r = self.runs["report_only"]
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(r.signs("З3"), ["!"], r)
+        self.assertTrue(r.has("!", "З3", "закрыто частично"), r)
+        self.assertEqual(r.totals["✗"], 0, r)
+
+    def test_password_protected_is_question_not_hole(self):
+        r = self.runs["locked"]
+        self.assertEqual(r.code, 0, r)
+        self.assertTrue(r.has("?", "З1", "закрыт паролем"), r)
+        self.assertEqual((r.totals["✗"], r.totals["?"], r.totals["!"]), (0, 1, 0), r)
+
+    def test_redirect_to_other_domain_is_one_warning(self):
+        r = self.runs["moved"]
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual([(s, i) for s, i, _ in r.marks if s != "✓"], [("!", "З1")], r)
+        self.assertTrue(r.has("!", "З1", "elsewhere.example"), r)
+
+    def test_same_host_redirect_is_followed(self):
+        r = self.runs["same_host"]
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(r.signs("З3"), ["✓"], r)  # заголовки взяты с /ru/, а не с ответа-переадресации
+        self.assertEqual(r.signs("К4"), ["✓"], r)  # /app.js найден относительно /ru/
+
+    def test_open_git_and_env_are_holes(self):
+        r = self.runs["leaky"]
+        self.assertEqual(r.code, 1, r)
+        self.assertTrue(r.has("✗", "А2", "/.git/HEAD"), r)
+        self.assertTrue(r.has("✗", "А1", "/.env "), r)
+        self.assertEqual(r.signs("А1").count("✗"), 1, r)  # /.env.local и др. отвечают 404 — ✓
+
+    def test_spa_fallback_is_not_a_leak(self):
+        # SPA отдаёт свою страницу с кодом 200 на любой адрес: это не утечка /.env, а «!» по А4.
+        r = self.runs["spa"]
+        self.assertEqual(r.totals["✗"], 0, r)
+        self.assertEqual(r.signs("А4"), ["!"], r)
+
+    def test_one_hanging_address_is_question(self):
+        r = self.runs["one_hang"]
+        self.assertEqual(r.code, 0, r)  # один зависший адрес — «?», но не прерывание
+        self.assertTrue(r.has("?", "А2", "/.git/HEAD → нет ответа"), r)
+        self.assertNotIn("проверка домена прервана", r.out)
+
+    def test_hanging_site_interrupts_with_code_3(self):
+        r = self.runs["all_hang"]
+        self.assertEqual(r.code, 3, r)
+        self.assertTrue(r.has("?", "А1", "/.env → нет ответа"), r)
+        self.assertTrue(r.has("?", "—", "проверка домена прервана: 3 запроса подряд без ответа"), r)
+        self.assertEqual(r.totals["✗"], 0, r)
+        self.assertGreater(r.totals["?"], 5, r)  # каждый непроверенный пункт — отдельный «?»
+
+    def test_workers_do_not_change_output(self):
+        # Параллельные запросы и строго по одному (--workers 1) дают один и тот же вывод.
+        one, four = self.runs["workers1"], self.runs["workers4"]
+        self.assertEqual(one.code, 1, one)
+        self.assertEqual(one.out, four.out)
+        self.assertTrue(one.has("✗", "А2", "/.git/config"), one)
+        self.assertTrue(one.has("✗", "А5", "/openapi.json"), one)
+        self.assertTrue(one.has("✗", "А3", "/backup.zip"), one)
+        self.assertTrue(one.has("!", "А6", "app.js.map"), one)
+
+    def test_no_domain_exit_2(self):
+        r = run_check_site()
+        self.assertEqual(r.code, 2, r)
+
+
+def load_check_site():
+    spec = importlib.util.spec_from_file_location("check_site_under_test", CHECK_SITE)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class Hsts(unittest.TestCase):
+    """HSTS на http://localhost не проверяется (его видно только по https) — проверяем саму функцию."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cs = load_check_site()
+
+    def hsts(self, value: str | None) -> tuple[str, str]:
+        self.cs.totals.update({"✓": 0, "!": 0, "✗": 0, "?": 0})
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.cs.check_hsts({} if value is None else {"strict-transport-security": value})
+        sign = next(s for s, n in self.cs.totals.items() if n)
+        return sign, buf.getvalue()
+
+    def test_max_age_zero_is_hole(self):
+        sign, out = self.hsts("max-age=0")
+        self.assertEqual(sign, "✗")
+        self.assertIn("[З1]", out)
+
+    def test_short_max_age_is_warning(self):
+        self.assertEqual(self.hsts("max-age=86400")[0], "!")
+
+    def test_one_year_is_ok(self):
+        self.assertEqual(self.hsts("max-age=31536000; includeSubDomains")[0], "✓")
+
+    def test_missing_or_broken_is_hole(self):
+        self.assertEqual(self.hsts(None)[0], "✗")
+        self.assertEqual(self.hsts("includeSubDomains")[0], "✗")
+
+
+if __name__ == "__main__":
+    unittest.main()

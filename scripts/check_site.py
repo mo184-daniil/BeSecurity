@@ -44,10 +44,12 @@
 Локально (http://localhost:ПОРТ, http://127.0.0.1:ПОРТ): те же шаги, кроме HSTS, перехода с http и www —
 их видно только на боевом домене. Так правку заголовков можно сверить до выкладки.
 
-Сколько запросов: до ~45 на домен, пауза 0,3 с перед каждым. Таймаут одного запроса — 8 с (--timeout),
-повтор — один и только если ответа не было. На домен — не больше 150 с (--max-time); 3 запроса подряд
-без ответа — остаток домена пропускается. Что не успели проверить, печатается строкой «?» со списком пунктов,
-и каждый непроверенный пункт считается в итоге отдельным «?».
+Сколько запросов: до ~45 на домен, пауза 0,3 с перед каждым. Независимые запросы одного шага (служебные файлы,
+бэкапы, свои скрипты, CORS) идут до 4 одновременно (--workers, 1 — строго по одному, как раньше); вывод от этого
+не меняется: строки печатаются в том же порядке, а «подряд без ответа» считается в порядке списка адресов.
+Таймаут одного запроса — 8 с (--timeout), повтор — один и только если ответа не было. На домен — не больше 150 с
+(--max-time); 3 запроса подряд без ответа — остаток домена пропускается. Что не успели проверить, печатается
+строкой «?» со списком пунктов, и каждый непроверенный пункт считается в итоге отдельным «?».
 Перед каждым шагом печатается «· [N/9] …» — видно, что скрипт работает (и с --short тоже).
 
 Чего скрипт НЕ проверяет: куку входа после входа (З4 — по коду), правила базы (Б1–Б5), атаки (этап 2).
@@ -61,9 +63,11 @@ import random
 import re
 import string
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit
 
@@ -81,7 +85,9 @@ totals = {"✓": 0, "!": 0, "✗": 0, "?": 0}
 SHORT = False
 TIMEOUT = 8.0
 MAX_TIME = 150.0
+WORKERS = 4                  # сколько независимых запросов шага идут одновременно (--workers)
 requests_made = 0
+_count_lock = threading.Lock()
 interrupted = False          # проверка хотя бы одного домена прервана → код выхода 3, если нет ✗
 ALL_DOMAINS: list[str] = []  # все домены из команды: переход на них — «в области»
 HSTS_MIN = 15768000          # полгода, порог MDN HTTP Observatory
@@ -163,35 +169,74 @@ def _headers(h) -> dict:
     return out
 
 
-def fetch(url: str, method: str = "GET", tries: int = 2, limit: int = 200_000, headers: dict | None = None,
-          quiet_ok: bool = False) -> tuple[int, dict, str]:
-    """Код 0 — нет ответа (сеть, TLS, таймаут). Переходы не выполняем: смотрим сам ответ.
-    quiet_ok — молчание здесь нормально (закрытый порт 80, обрыв на /.адрес) и не значит «сайт лёг»."""
+def _request(url: str, method: str = "GET", tries: int = 2, limit: int = 200_000, headers: dict | None = None,
+             abort: threading.Event | None = None) -> tuple[int, dict, str] | None:
+    """Сам запрос с повтором, без счёта «подряд без ответа» (его ведёт _count в главном потоке).
+    Может идти в потоке. None — запрос отменён (abort): его результат уже никому не нужен."""
     global requests_made
     err = ""
     for attempt in range(tries):
         if DOM and time.monotonic() > DOM.deadline:
             raise Stop(f"вышло время на домен ({MAX_TIME:.0f} с, флаг --max-time)")
+        if abort is not None and abort.is_set():
+            return None
         time.sleep(0.3 if attempt == 0 else 1.0)  # бережно к своему же серверу
-        requests_made += 1
+        with _count_lock:
+            requests_made += 1
         req = urllib.request.Request(url, method=method, headers={"User-Agent": UA, **(headers or {})})
         try:
             with _open(req, timeout=TIMEOUT) as r:
                 body = _read(r, limit, time.monotonic() + TIMEOUT * 2) if method == "GET" else b""
-                if DOM:
-                    DOM.silent_in_row = 0
                 return r.status, _headers(r.headers), body.decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
-            if DOM:
-                DOM.silent_in_row = 0
             return e.code, _headers(e.headers), ""
         except Exception as e:  # сеть, TLS, таймаут
             err = str(e) or e.__class__.__name__
-    if DOM and not quiet_ok:
+    return 0, {}, err
+
+
+def _count(code: int, quiet_ok: bool) -> None:
+    """Счёт запросов подряд без ответа; на третьем — Stop. Только в главном потоке и в порядке списка адресов."""
+    if not DOM:
+        return
+    if code:
+        DOM.silent_in_row = 0
+    elif not quiet_ok:
         DOM.silent_in_row += 1
         if DOM.silent_in_row >= 3:
             raise Stop("3 запроса подряд без ответа — сайт не отвечает или режет частые запросы")
-    return 0, {}, err
+
+
+def fetch(url: str, method: str = "GET", tries: int = 2, limit: int = 200_000, headers: dict | None = None,
+          quiet_ok: bool = False) -> tuple[int, dict, str]:
+    """Код 0 — нет ответа (сеть, TLS, таймаут). Переходы не выполняем: смотрим сам ответ.
+    quiet_ok — молчание здесь нормально (закрытый порт 80, обрыв на /.адрес) и не значит «сайт лёг»."""
+    res = _request(url, method, tries, limit, headers)
+    _count(res[0], quiet_ok)
+    return res
+
+
+def fetch_all(reqs: list[dict]):
+    """Независимые запросы одного шага: до WORKERS одновременно. reqs — аргументы fetch для каждого запроса
+    ({"url": …, "method": "HEAD", "tries": 1, "limit": …, "headers": …}, без quiet_ok).
+    Ответы отдаются строго в порядке reqs, счёт «подряд без ответа» и Stop — тоже по этому порядку, поэтому
+    вывод и место прерывания такие же, как при запросах по одному (--workers 1), кто бы ни ответил первым.
+    После Stop недошедшие запросы отменяются. В zip ставь fetch_all первым: тогда пул закрывается сразу."""
+    if WORKERS <= 1 or len(reqs) <= 1:
+        for r in reqs:
+            yield fetch(**r)
+        return
+    abort = threading.Event()
+    pool = ThreadPoolExecutor(max_workers=min(WORKERS, len(reqs)))
+    try:
+        futures = [pool.submit(_request, abort=abort, **r) for r in reqs]
+        for fut in futures:
+            res = fut.result()  # Stop из потока (вышло время на домен) поднимается здесь, в порядке списка
+            _count(res[0], False)
+            yield res
+    finally:
+        abort.set()
+        pool.shutdown(wait=True, cancel_futures=True)
 
 
 def mark(sign: str, item: str, text: str) -> None:
@@ -385,16 +430,16 @@ def step_files(d: str, miniapp: bool, ctx: dict) -> None:
         ("А5", ("/docs", "/openapi.json", "/swagger", "/swagger.json", "/api-docs"),
          lambda b: '"openapi"' in b or '"swagger"' in b or "swagger-ui" in b.lower()),
     ]
-    for item, paths, is_leak in checks:
-        for path in paths:
-            c, _, body = fetch(u(d, path))
-            if c == 200 and is_leak(body):
-                tip = " — срочно убери и перевыпусти все ключи из файла" if item == "А1" else ""
-                mark("✗", item, f"{path} → {c} ОТДАЁТ СОДЕРЖИМОЕ{tip}")
-            elif c == 0:
-                mark("?", item, f"{path} → нет ответа ({body[:60]})")
-            else:
-                mark("✓", item, f"{path} → {c}")
+    jobs = [(item, path, is_leak) for item, paths, is_leak in checks for path in paths]
+    # Запросы идут параллельно (fetch_all), строки — в порядке списка: А1, А2, А5.
+    for (c, _, body), (item, path, is_leak) in zip(fetch_all([{"url": u(d, p)} for _, p, _ in jobs]), jobs):
+        if c == 200 and is_leak(body):
+            tip = " — срочно убери и перевыпусти все ключи из файла" if item == "А1" else ""
+            mark("✗", item, f"{path} → {c} ОТДАЁТ СОДЕРЖИМОЕ{tip}")
+        elif c == 0:
+            mark("?", item, f"{path} → нет ответа ({body[:60]})")
+        else:
+            mark("✓", item, f"{path} → {c}")
 
 
 def step_dot(d: str, miniapp: bool, ctx: dict) -> None:
@@ -405,6 +450,8 @@ def step_dot(d: str, miniapp: bool, ctx: dict) -> None:
         mark("✓", "А4", f"случайный адрес с точкой → {c}: до приложения не доходит")
     elif c in REDIRECTS and moved and (urlsplit(h.get("location", "")).hostname or "").lower() == moved:
         mark("✓", "А4", f"случайный адрес с точкой → {c} на {moved}: домен целиком перенаправляет, проверка — там")
+    elif c == 0 and re.search(r"timed? ?out|время ожидания", body, re.I):
+        mark("?", "А4", f"случайный адрес с точкой → нет ответа ({body[:60]}): сеть или таймаут, перепроверь позже")
     elif c == 0:
         mark("✓", "А4", "случайный адрес с точкой → соединение оборвано (так делает return 444 в nginx)")
     elif c == 200:
@@ -418,9 +465,9 @@ def step_dot(d: str, miniapp: bool, ctx: dict) -> None:
 def step_backups(d: str, miniapp: bool, ctx: dict) -> None:
     # HEAD, чтобы не качать архив целиком; HTML-заглушка SPA с кодом 200 — не утечка.
     found_bak = []
-    for path in ("/backup.zip", "/backup.tar.gz", "/backup.sql", "/db.sql", "/dump.sql", "/database.sql",
-                 "/site.zip", "/www.zip", f"/{host_of(d).split('.')[0]}.zip"):
-        c, hh, _ = fetch(u(d, path), "HEAD", tries=1)
+    paths = ("/backup.zip", "/backup.tar.gz", "/backup.sql", "/db.sql", "/dump.sql", "/database.sql",
+             "/site.zip", "/www.zip", f"/{host_of(d).split('.')[0]}.zip")
+    for (c, hh, _), path in zip(fetch_all([{"url": u(d, p), "method": "HEAD", "tries": 1} for p in paths]), paths):
         if c == 200 and "text/html" not in hh.get("content-type", ""):
             found_bak.append(f"{path} ({hh.get('content-length', '?')} байт)")
     mark("✗" if found_bak else "✓", "А3",
@@ -453,13 +500,15 @@ def step_js(d: str, miniapp: bool, ctx: dict) -> None:
             srcs.append(url)
     leaks = [f"код главной: {x}" for x in find_secrets(home)]
     open_maps = []
-    for s in srcs[:5]:
-        c, _, js = fetch(s, limit=3_000_000)
-        if c == 200:
-            leaks += [f"{s.rsplit('/', 1)[-1]}: {x}" for x in find_secrets(js)]
-        c, _, body = fetch(s + ".map", limit=5000)
-        if c == 200 and '"sources"' in body:
-            open_maps.append(s.rsplit("/", 1)[-1] + ".map")
+    # По каждому скрипту: сам .js (ключи) и его .js.map — тот же порядок, что при запросах по одному.
+    reqs = [r for s in srcs[:5] for r in ({"url": s, "limit": 3_000_000}, {"url": s + ".map", "limit": 5000})]
+    for (c, _, text), r in zip(fetch_all(reqs), reqs):
+        name = r["url"].rsplit("/", 1)[-1]
+        if not name.endswith(".map"):
+            if c == 200:
+                leaks += [f"{name}: {x}" for x in find_secrets(text)]
+        elif c == 200 and '"sources"' in text:
+            open_maps.append(name)
     if open_maps:
         mark("!", "А6", f"карты исходников открыты: {', '.join(open_maps)} — убери из выкладки "
                         "(productionBrowserSourceMaps / sourcemap: false)")
@@ -480,9 +529,9 @@ def step_js(d: str, miniapp: bool, ctx: dict) -> None:
 
 def step_cors(d: str, miniapp: bool, ctx: dict) -> None:
     holes, soft, seen = [], [], []
-    for path in ["/", "/api/"] + ctx.get("api", []):
-        path = path if path.startswith("/") else "/" + path
-        c, h, _ = fetch(u(d, path), headers={"Origin": EVIL}, limit=2000)
+    paths = [p if p.startswith("/") else "/" + p for p in ["/", "/api/"] + ctx.get("api", [])]
+    reqs = [{"url": u(d, p), "headers": {"Origin": EVIL}, "limit": 2000} for p in paths]
+    for (c, h, _), path in zip(fetch_all(reqs), paths):
         if c == 0:
             continue
         seen.append(path)
@@ -608,7 +657,7 @@ def parse_target(raw: str) -> tuple[str, str]:
 
 
 def main() -> None:
-    global SHORT, TIMEOUT, MAX_TIME
+    global SHORT, TIMEOUT, MAX_TIME, WORKERS
     p = argparse.ArgumentParser(
         prog="check_site.py",
         description=__doc__,
@@ -624,12 +673,14 @@ def main() -> None:
     p.add_argument("--timeout", type=float, default=8.0, metavar="СЕК", help="таймаут одного запроса (по умолчанию 8)")
     p.add_argument("--max-time", type=float, default=150.0, metavar="СЕК",
                    help="сколько секунд максимум на один домен (по умолчанию 150)")
+    p.add_argument("--workers", type=int, default=4, choices=range(1, 5), metavar="N",
+                   help="сколько независимых запросов шага слать одновременно, 1–4 (по умолчанию 4; 1 — по одному)")
     p.add_argument("--security", action="store_true", help=argparse.SUPPRESS)  # совместимость со старой командой
     a = p.parse_args()
     if not a.domains:
         p.print_help()
         sys.exit(2)
-    SHORT, TIMEOUT, MAX_TIME = a.short, max(1.0, a.timeout), max(10.0, a.max_time)
+    SHORT, TIMEOUT, MAX_TIME, WORKERS = a.short, max(1.0, a.timeout), max(10.0, a.max_time), a.workers
     targets = [parse_target(x) for x in a.domains]
     ALL_DOMAINS.extend(d for d, _ in targets)
     print("═══ ЗАЩИТА (пассивно, только GET и HEAD)")

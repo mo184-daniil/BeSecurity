@@ -131,11 +131,14 @@ function git(...args) {
 }
 
 const found = [];
-function checkLine(line, where) {
+const foundValues = new Set(); // всё найденное: проход по stash не повторяет ключи, которые уже нашла история
+function checkLine(line, where, skipKnown = false) {
   const values = [];
   const add = (what, name, value) => {
     if (looksLikeExample(value) || values.some(v => v.includes(value) || value.includes(v))) return;
     values.push(value);
+    if (skipKnown && foundValues.has(value)) return;
+    foundValues.add(value);
     found.push(`${where}: ${what} ${name ? name + '=' : ''}${mask(value)}`);
   };
   for (const [what, re] of PATTERNS)
@@ -229,6 +232,22 @@ if (!hasGit) {
   }
   for (const f of new Set(git('log', '--all', '--format=', '--name-only', '--diff-filter=A').split('\n')))
     if (f && BAD_NAMES.test(f) && !OK_NAMES.test(f)) found.push(`история: ${f} — такой файл в репозиторий не кладут`);
+  // stash: `log --all` видит только последний stash@{0} и в нём только то, что было в индексе (git add) или
+  // новыми файлами (stash -u). Правки без git add (обычный `git stash`) и старые stash@{1…} — по журналу refs/stash:
+  // рабочая копия в момент stash против коммита, на котором его сделали, и новые файлы (третий родитель).
+  let stashes = [];
+  try { stashes = git('log', '-g', '--format=%gd %H %P', 'refs/stash').split('\n').filter(Boolean); } catch { /* stash нет */ }
+  for (const row of stashes) {
+    const [name, saved, base, , untracked] = row.split(' ');
+    const diffs = [git('diff', '-U0', '--no-color', base, saved)];
+    if (untracked) diffs.push(git('show', '-U0', '--no-color', '--format=', untracked));
+    for (const out of diffs) {
+      for (const s of out.split('\n')) {
+        if (s.startsWith('+++ ')) { file = s.slice(6); continue; }
+        if (s.startsWith('+') && !s.startsWith('+++')) checkLine(s, `${name} ${file}`, true);
+      }
+    }
+  }
 } else {
   // Файлы под git и новые, ещё не добавленные (кроме тех, что в .gitignore): сразу после git init под git нет
   // ни одного файла, но первый же коммит заберёт их все.
