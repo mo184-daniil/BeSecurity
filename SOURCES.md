@@ -19,6 +19,7 @@
 | `DgCDVyAKtuc` | Shannon: открытый ИИ-пентестер, в отчёте только подтверждённые дыры | neuro_pocket | [открыть](https://www.instagram.com/p/DgCDVyAKtuc/) |
 | `DgFlIFHiJab` | Ключ в GitHub, персональные данные в ChatGPT, нет уведомления РКН | sakharov_tech | [открыть](https://www.instagram.com/p/DgFlIFHiJab/) |
 | `Dga1zquI8H3` | 12 атак на вайбкод-приложение: /admin, чужой ID, ключи в коде, цена −1, промпт-инъекция | artmaksai | [открыть](https://www.instagram.com/reels/Dga1zquI8H3/) |
+| `Dge1Ojds9qQ` | Учебные проекты по кибербезопасности: ханипот, Wireshark, свой генератор кодов 2FA; код из приложения надёжнее SMS | max_cpa1 | [открыть](https://www.instagram.com/p/Dge1Ojds9qQ/) |
 
 ## Репозитории
 
