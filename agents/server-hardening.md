@@ -1,6 +1,6 @@
 ---
 name: server-hardening
-description: "BeSecurity, отдельная дорожка для своего VPS. Защита по SSH так, чтобы не закрыть себе доступ: разведка без изменений → план → только после «делай» копии, вход по ключу, второй порт с проверкой входа во втором окне, Fail2Ban, CrowdSec, автообновления, службы не от root, команда отката. Удобнее всего так: claude --agent server-hardening."
+description: "BeSecurity: защита своего VPS по SSH без потери доступа; ничего не меняет без «делай»."
 tools: Read, Grep, Glob, Bash, Write
 model: inherit
 color: yellow

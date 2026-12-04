@@ -101,7 +101,7 @@ knowledge/server.md         защита VPS по шагам с откатом
 knowledge/incident.md       что делать, если взломали: шаги и сценарии
 knowledge/bundles.md        чужие связки агентов: что брать, что нет
 knowledge/templates/        отчёт, план, состояние, файл разрешения
-scripts/                    check_secrets.mjs (Node 18+), check_site.py (Python 3.10+, без библиотек)
+scripts/                    check_secrets.mjs (Node 18+), check_site.py и items.py (Python 3.10+, без библиотек)
 ```
 
 Чек-лист: база и RLS, ключи, вход и права, оплата, ввод, ИИ-функции, файлы, лимиты, открытые адреса, заголовки, зависимости, сервер, бэкапы и реакция, атака на себя, домен и почта, злоупотребления (угон аккаунтов, бонусы, краденые карты), приманки, защита тебя самого (фишинг, кража сессии, почта), необязательные группы Docker и мобильного приложения и необязательная группа **«Если твой продукт — Telegram-бот / Mini App»** (проверка `initData`, подписка через `getChatMember`, вебхук с `secret_token`, токен бота, фрейм Telegram Web). Оглавление — [knowledge/checklist/INDEX.md](knowledge/checklist/INDEX.md).

@@ -13,7 +13,7 @@
 | Чек-лист: оглавление и 21 группа | `knowledge/checklist/INDEX.md`, `knowledge/checklist/01-…21-*.md` |
 | Инструменты, закон, сервер, связки | `knowledge/tools.md`, `law.md`, `server.md`, `bundles.md` |
 | Шаблоны отчёта, плана, состояния, разрешения | `knowledge/templates/` |
-| Скрипты (Node 18+, Python 3.10+) | `scripts/check_secrets.mjs`, `scripts/check_site.py` |
+| Скрипты (Node 18+, Python 3.10+) | `scripts/check_secrets.mjs`, `scripts/check_site.py`; `scripts/items.py` — пункты чек-листа без лишнего: `audit <группы>` для этапа 1, `fix <ID…>` для плана, `show <ID>` для правки (файлы групп целиком не читай) |
 | Агенты (только Claude Code) | `agents/` |
 | Тесты самого набора (нужны, только когда правишь набор) | `tests/`, запуск из корня набора: `python -m unittest discover -s tests -v`; подробнее — `CLAUDE.md` |
 

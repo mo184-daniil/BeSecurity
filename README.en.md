@@ -101,7 +101,7 @@ knowledge/server.md         VPS hardening step by step, with rollback
 knowledge/incident.md       what to do if you've been hacked: steps and scenarios
 knowledge/bundles.md        other people's agent bundles: what to take, what not
 knowledge/templates/        report, plan, state, authorization file
-scripts/                    check_secrets.mjs (Node 18+), check_site.py (Python 3.10+, no libraries)
+scripts/                    check_secrets.mjs (Node 18+), check_site.py and items.py (Python 3.10+, no libraries)
 ```
 
 Checklist: database and RLS, keys, sign-in and permissions, payments, input, AI features, files, rate limits, exposed endpoints, headers, dependencies, server, backups and incident response, attacking yourself, domain and email, abuse (account takeover, bonus farming, stolen cards), decoys, protecting yourself (phishing, session theft, email), optional Docker and mobile app groups, and an optional group **"If your product is a Telegram bot / Mini App"** (`initData` validation, subscription check via `getChatMember`, webhook with `secret_token`, bot token, framing in Telegram Web). Index — [knowledge/checklist/INDEX.md](knowledge/checklist/INDEX.md).
