@@ -26,25 +26,41 @@ class ItemsTest(unittest.TestCase):
         code, out = run("audit", "03")
         self.assertEqual(code, 0)
         self.assertIn("### П1 · ", out)
-        self.assertIn("**Должно быть:**", out)
+        self.assertNotIn("**Должно быть:**", out)  # требование — в заголовке
         self.assertIn("**Как проверить:**", out)
         self.assertNotIn("**Как исправить:**", out)
         self.assertNotIn("**Источник:**", out)
         # пункт только для staging не печатается целиком, а перечисляется в конце группы
         self.assertNotIn("### П9 · ", out)
         self.assertRegex(out, r"Без чтения кода.*П9 \(staging\)")
+        self.assertNotIn("П14", out)  # слит в Л1 — не пункт
 
     def test_audit_is_much_shorter_than_files(self):
         code, out = run("audit", "all")
         self.assertEqual(code, 0)
         full = sum(len(text(os.path.join(CHECK, f))) for f in os.listdir(CHECK) if re.match(r"\d\d-", f))
-        self.assertLess(len(out), full * 0.7)
+        self.assertLess(len(out), full * 0.45)
 
-    def test_fix_keeps_fix_and_check(self):
+    def test_audit_keeps_requirement_when_check_has_no_code_hints(self):
+        code, out = run("audit", "06")
+        self.assertEqual(code, 0)
+        i2 = out.split("### И2 · ", 1)[1].split("\n### ", 1)[0]
+        self.assertIn("**Должно быть:**", i2)  # «Как проверить» у И2 — только staging
+
+    def test_ids_lists_groups_by_who_checks(self):
+        code, out = run("ids", "14", "19")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(out.strip().splitlines()), 2)
+        self.assertIn("человек — ВЛ1, ВЛ2, ВЛ3, ВЛ4, ВЛ5", out)
+        code, out = run("ids", "all")
+        self.assertNotIn("Д7", out)  # слит в Д1
+        self.assertEqual(run("ids", "99")[0], 2)
+
+    def test_fix_keeps_only_fix(self):
         code, out = run("fix", "П2", "Б1")
         self.assertEqual(code, 0)
         self.assertEqual(out.count("**Как исправить:**"), 2)
-        self.assertIn("**Как проверить:**", out)
+        self.assertNotIn("**Как проверить:**", out)  # плану нужна только правка
         self.assertNotIn("**Должно быть:**", out)
         self.assertNotIn("**Источник:**", out)
 

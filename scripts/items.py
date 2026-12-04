@@ -4,10 +4,12 @@
 Только чтение, в сеть не ходит, токенов не тратит.
 
     python scripts/items.py audit 01 03 05     # этап 1: пункты «агент» нужных групп, без «Как исправить» и источников
-    python scripts/items.py fix П1 П2 Б1        # план: «Как исправить» и «Как проверить» выбранных пунктов
+    python scripts/items.py fix П1 П2 Б1        # план: только «Как исправить» выбранных пунктов
     python scripts/items.py show П1             # правка: пункт целиком, без источников
+    python scripts/items.py ids 04 14 18        # ID групп, которые не выводишь, по колонке «Чем» — для счёта
 
-Группы — номера файлов: 01…21; «audit all» — все группы.
+Группы — номера файлов: 01…21; «audit all» и «ids all» — все группы.
+В audit нет и «Должно быть» (требование — в заголовке пункта); остаётся, только если в «Как проверить» нет подсказок для кода.
 Код выхода: 0 — всё найдено; 2 — неизвестная команда, группа или ID (что не нашлось — в выводе).
 """
 from __future__ import annotations
@@ -30,7 +32,8 @@ CHECK = os.path.join(KIT, "knowledge", "checklist")
 HEAD = re.compile(r"^### (\S+) · ")
 LABEL = re.compile(r"^- \*\*([^*]+?)[.:]?\*\*")
 LIMIT = 28000  # терминал агента обрезает вывод длиннее ~30 000 знаков
-DROP_IN_AUDIT = ("Как исправить", "Источник")
+DROP_ALWAYS = ("Как исправить", "Источник")
+DROP_IN_AUDIT = DROP_ALWAYS + ("Должно быть",)  # требование — в заголовке, проверка — в «Как проверить»
 
 
 def read(path: str) -> str:
@@ -115,15 +118,41 @@ def cmd_audit(args: list[str]) -> int:
             print(rest)
         other = []
         for iid, lines in items:
+            if "слит в" in lines[0]:
+                continue
             how = chem.get(iid, "агент")
             if "агент" in how:
+                check = "\n".join(sections(lines, keep=("Как проверить",))[1:])
+                hints = "`" in check or "гент" in check
                 print()
-                print("\n".join(sections(lines, drop=DROP_IN_AUDIT)))
+                print("\n".join(sections(lines, drop=DROP_IN_AUDIT if hints else DROP_ALWAYS)))
             else:
                 other.append(f"{iid} ({how})")
         if other:
             print(f"\nБез чтения кода (статус — из этапа 0, «?» человеку или n/a): {', '.join(other)}")
         print()
+    if bad:
+        print(f"нет таких групп: {', '.join(bad)} (есть {', '.join(sorted(files))})")
+        return 2
+    return 0
+
+
+def cmd_list(args: list[str]) -> int:
+    """ID групп одной строкой на группу, разложенные по колонке «Чем»; слитые пункты пропускаются."""
+    files = group_files()
+    want = sorted(files) if args == ["all"] else [a.zfill(2) for a in args]
+    bad = [g for g in want if g not in files]
+    chem = index_rows()
+    for g in want:
+        if g not in files:
+            continue
+        pre, items = split(files[g])
+        by: dict[str, list[str]] = {}
+        for iid, lines in items:
+            if "слит в" not in lines[0]:
+                by.setdefault(chem.get(iid, "агент"), []).append(iid)
+        title = pre.split("\n", 1)[0].lstrip("# ")
+        print(f"{title}: " + "; ".join(f"{how} — {', '.join(ids)}" for how, ids in by.items()))
     if bad:
         print(f"нет таких групп: {', '.join(bad)} (есть {', '.join(sorted(files))})")
         return 2
@@ -160,14 +189,16 @@ def main(argv: list[str]) -> int:
 
 
 def run(argv: list[str]) -> int:
-    if len(argv) < 2 or argv[0] not in ("audit", "fix", "show"):
+    if len(argv) < 2 or argv[0] not in ("audit", "fix", "show", "ids"):
         print(__doc__.strip())
         return 2
     ids = [a.strip(",") for a in argv[1:] for a in a.split(",") if a.strip(",")]
     if argv[0] == "audit":
         return cmd_audit(ids)
+    if argv[0] == "ids":
+        return cmd_list(ids)
     if argv[0] == "fix":
-        return cmd_ids(ids, keep=("Как исправить", "Как проверить"))
+        return cmd_ids(ids, keep=("Как исправить",))
     return cmd_ids(ids, drop=("Источник",))
 
 

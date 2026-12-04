@@ -13,7 +13,7 @@
 | Чек-лист: оглавление и 21 группа | `knowledge/checklist/INDEX.md`, `knowledge/checklist/01-…21-*.md` |
 | Инструменты, закон, сервер, связки | `knowledge/tools.md`, `law.md`, `server.md`, `bundles.md` |
 | Шаблоны отчёта, плана, состояния, разрешения | `knowledge/templates/` |
-| Скрипты (Node 18+, Python 3.10+) | `scripts/check_secrets.mjs`, `scripts/check_site.py`; `scripts/items.py` — пункты чек-листа без лишнего: `audit <группы>` для этапа 1, `fix <ID…>` для плана, `show <ID>` для правки (файлы групп целиком не читай) |
+| Скрипты (Node 18+, Python 3.10+) | `scripts/check_secrets.mjs`, `scripts/check_site.py`; `scripts/items.py` — пункты чек-листа без лишнего: `audit <группы>` и `ids <группы>` для этапа 1, `fix <ID…>` для плана, `show <ID>` для правки (файлы групп целиком не читай) |
 | Агенты (только Claude Code) | `agents/` |
 | Тесты самого набора (нужны, только когда правишь набор) | `tests/`, запуск из корня набора: `python -m unittest discover -s tests -v`; подробнее — `CLAUDE.md` |
 
@@ -22,7 +22,7 @@
 | Этап | Что | Скилл | Пишет в проект человека |
 |---|---|---|---|
 | 0 | Скрипты без токенов | `besecurity-scan` | `.besecurity/report-<дата>.md` (новый аудит в тот же день — `report-<дата>-2.md`; имя — в `state.md`) |
-| 1 | Аудит всего кода, только чтение: быстрый (43 частые дыры, ловит не всё) или полный (229 пунктов) | `besecurity-audit` | тот же отчёт |
+| 1 | Аудит всего кода, только чтение: быстрый (43 частые дыры, ловит не всё) или полный (230 пунктов) | `besecurity-audit` | тот же отчёт |
 | 2 | Атака на свой staging — только по файлу разрешения | `besecurity-attack` | раздел отчёта, `.besecurity/evidence/<дата>/` |
 | 3 | План: приоритеты, кто чинит | `besecurity-plan` | `.besecurity/plan.md` |
 | 4 | Исправление — **только после «ок»** человека | `besecurity-fix` | правки + отметки в plan.md |
