@@ -1,8 +1,14 @@
 # Защита своего сервера (VPS)
 
 > Нужен, только если приложение работает на своём сервере: Hetzner, Timeweb, Selectel, DigitalOcean и т. п. На Vercel, Netlify, Supabase и других облаках сервером занимается платформа — тогда пропусти.
-> Здесь подробности к пунктам С1–С11 ([12-server.md](checklist/12-server.md)). Процедура с остановками — скилл `besecurity-server` ([SKILL.md](../skills/besecurity-server/SKILL.md)), в Claude Code его выполняет агент `server-hardening`.
-> Команды — для Debian и Ubuntu, выполняются на сервере (bash). Актуально на 02.12.2026.
+> Здесь подробности к пунктам С1–С17 ([12-server.md](checklist/12-server.md)), к А11 «сервер за Cloudflare» ([09-exposed.md](checklist/09-exposed.md)) и к Н1–Н4 ([20-docker.md](checklist/20-docker.md)). Процедура с остановками — скилл `besecurity-server` ([SKILL.md](../skills/besecurity-server/SKILL.md)), в Claude Code его выполняет агент `server-hardening`.
+> Команды — для Debian и Ubuntu, выполняются на сервере (bash). Программы, которых нет в списке установки скилла (nmap, rkhunter, AIDE, auditd, Tailscale, cloudflared, Trivy), помечены «ставит человек сам»: агент только подсказывает команду. Актуально на 04.12.2026.
+
+## Не делай: три ловушки, которые роняют сайт или закрывают вход
+
+1. **`net.ipv4.ip_forward=0` на сервере с Docker или Tailscale.** Такой совет есть в CIS и бывает в отчёте Lynis. Docker при старте сам включает пересылку пакетов (так написано в его документации): без неё у контейнеров нет сети, и сайт в контейнере ложится. Tailscale в роли exit node или subnet router тоже перестаёт работать. Остальные сетевые настройки из раздела 7 такой беды не несут.
+2. **Бан на фаерволе по журналу nginx, когда сайт за Cloudflare.** Все посетители приходят на сервер с адресов Cloudflare. Fail2Ban или баунсер CrowdSec для фаервола забанят такой адрес — и сайт пропадёт для всех, кто идёт через этот узел Cloudflare. Сначала настоящий IP посетителя в nginx (раздел 12), а банить — в самом Cloudflare (`crowdsec-cloudflare-bouncer`) или в nginx (`crowdsec-nginx-bouncer`). Бан по SSH (jail `sshd`) это не затрагивает: SSH идёт мимо Cloudflare.
+3. **Дописывать `/etc/docker/daemon.json` через `echo … | tee -a`.** Файл — один JSON-объект; второй кусок в конце делает его битым, и после перезапуска Docker не стартует вместе со всеми контейнерами. Правка — только целиком, с копией и проверкой (раздел 13).
 
 ## 1. Ломают ли меня — одна команда (С1)
 
@@ -183,7 +189,7 @@ ListenAddress [::1]:22
 | Шаг | Что делаем | Проверка, прежде чем идти дальше |
 |---|---|---|
 | 0 | Найди в панели хостинга **веб-консоль** (VNC, serial console) и, если есть, сделай снимок сервера | Консоль открывается и пускает тебя |
-| 1 | Разведка без изменений: раздел 1, ОС, порт SSH, какой фаервол, открытые порты (`sudo ss -tlnp`), вход по паролю, от кого работают службы, **кто ещё ходит на порт 22** (выше) | Ты видишь план и говоришь «делай» |
+| 1 | Разведка без изменений: раздел 1, ОС, порт SSH, какой фаервол, открытые порты (`sudo ss -tlnp`), вход по паролю, от кого работают службы, **кто ещё ходит на порт 22** (выше), следы взлома (раздел 8) | Ты видишь план и говоришь «делай» |
 | 2 | Копии — **только если копий ещё нет** (иначе повторный запуск положит новую копию внутрь старой): `[ -e /etc/ssh/sshd_config.bak ] \|\| sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak`, `[ -e /etc/ssh/sshd_config.d.bak ] \|\| sudo cp -r /etc/ssh/sshd_config.d /etc/ssh/sshd_config.d.bak`; правила фаервола: `sudo iptables-save > ~/iptables.bak` или `sudo nft list ruleset > ~/nft.bak`, `sudo ufw status numbered > ~/ufw.txt` | Файлы на месте |
 | 3 | Вход только по ключу (раздел 3) | Вход во втором окне по ключу работает |
 | 4 | Добавь второй порт SSH, **22 не убирай**: в `00-hardening.conf` строки `Port 22` и `Port 22022` (если в основном `/etc/ssh/sshd_config` есть незакомментированная `Port 22`, закомментируй её, иначе 22 потом не уберётся). Открой порт: `sudo ufw allow 22022/tcp`. **Открой его и в фаерволе панели хостинга**, если он там есть (С5) | `sudo sshd -t` без ошибок |
@@ -218,6 +224,54 @@ sudo ss -tlnp
 
 Наружу (адрес `0.0.0.0` или `[::]`) должны смотреть только SSH, 80 и 443. Если на 80 или 443 слушает sslh, а не nginx или Caddy, — через этот порт открыт и SSH (раздел 5, «Кто ещё ходит на порт 22»). База, Redis, панели администрирования, порты приложения — только `127.0.0.1`. Фаервол сервера и фаервол в панели хостинга должны пропускать одно и то же: если они расходятся, ты либо открыт больше, чем думаешь, либо не войдёшь после смены порта. Docker-порты — см. раздел 2.
 
+### IPv6 (С4)
+
+Сначала посмотри (ничего не меняется):
+
+```
+ip -6 addr show scope global      # есть ли у сервера IPv6
+sudo ss -tlnp                      # строки с [::] и * — эти программы слушают и IPv6
+grep IPV6 /etc/default/ufw         # должно быть IPV6=yes
+sudo ufw status verbose            # у каждого правила есть строка (v6)
+```
+
+Без ufw — `sudo ip6tables -S` или `sudo nft list ruleset`. Если IPv6 у сервера есть, а фаервол для него пустой, всё, что слушает `[::]`, открыто миру.
+
+Как включить IPv6 в ufw, не закрыв себе вход (только по отдельному «да»):
+
+1. Веб-консоль хостинга открыта, копия правил сделана (раздел 5, шаг 2). Ты вошёл по IPv4: `echo $SSH_CONNECTION` — первый адрес без двоеточий.
+2. В `/etc/default/ufw` поставь `IPV6=yes`.
+3. Правила, добавленные при `IPV6=no`, есть только для IPv4 — добавь заново порт SSH (тот, на котором он реально работает), 80 и 443: `sudo ufw allow 22022/tcp`, `sudo ufw allow 80/tcp`, `sudo ufw allow 443/tcp`. Уже существующее для IPv4 ufw пропустит, для IPv6 — допишет.
+4. `sudo ufw reload` — фаервол перечитает настройки, не выключаясь (`ufw disable` здесь не нужен: пока он выключен, сервер открыт целиком). Затем `sudo ufw status verbose` — у каждого правила есть строка `(v6)`.
+5. Во втором окне войди заново, проверь сайт; снаружи — `nmap -6` (ниже).
+
+Фаервол всё время включён: вход по IPv4 (шаг 1) правило IPv6 не обрежет. Откат: `IPV6=no` в `/etc/default/ufw`, затем `sudo ufw reload`. Что ufw именно так дописывает IPv6 к существующим правилам на твоей версии — [не проверено]: смотри вывод `ufw status verbose`.
+
+### Проверка снаружи (С4, С15)
+
+Изнутри видно, что слушает сервер, но не видно, что пропускает фаервол хостинга. Проверь со своего компьютера и **только свой сервер** ([nmap](https://nmap.org) ставит человек сам):
+
+```
+nmap -Pn --top-ports 1000 <IPv4 сервера>
+nmap -6 -Pn --top-ports 1000 <IPv6 сервера>
+```
+
+Открыты должны быть только SSH, 80 и 443. Все порты — `-p-` вместо `--top-ports 1000`, это долго. Сайт за Cloudflare — сканируй IP самого сервера, а не домен.
+
+### Сервисы без пароля (С15)
+
+Только чтение:
+
+```
+sudo ss -tlnp | grep -vE '127\.0\.0\.1|\[::1\]'                       # что слушает не только localhost
+sudo -u postgres psql -c "SHOW listen_addresses;"                     # нужно localhost
+sudo grep -v '^#' /etc/postgresql/*/main/pg_hba.conf | grep -w trust  # нужно пусто
+redis-cli ping                                                        # PONG без пароля — пароля нет
+docker ps --format '{{.Names}}  {{.Ports}}'                           # 0.0.0.0:… или [::]:… у баз и панелей — открыто миру
+```
+
+Не должны смотреть наружу: 5432 (Postgres), 3306 (MySQL), 6379 (Redis), 27017 (MongoDB), 9200 (Elasticsearch), 2375 и 2376 (Docker API — это root на сервере), 11434 (Ollama), 9000 и 9001 (Portainer, MinIO), 3000, 8000, 8080 (само приложение и панели). В официальном Docker-образе Redis защищённый режим выключен — опубликованный порт 6379 без пароля открыт всем. Панель нужна тебе самому — открывай её через туннель: `ssh -L 9000:127.0.0.1:9000 пользователь@сервер`, затем `http://localhost:9000` у себя.
+
 ## 7. Обновления и аудит (С10, С11)
 
 **Автообновления безопасности:**
@@ -228,6 +282,30 @@ sudo apt install unattended-upgrades && sudo dpkg-reconfigure -plow unattended-u
 
 Проверка: в `/etc/apt/apt.conf.d/20auto-upgrades` стоит `APT::Periodic::Unattended-Upgrade "1";`. Обновления ядра требуют перезагрузки: если есть файл `/var/run/reboot-required`, перезагрузи сервер в спокойное время.
 
+**Сторонние репозитории (С10).** В стандартном `/etc/apt/apt.conf.d/50unattended-upgrades` разрешены только репозитории самой системы. Docker, nginx.org, NodeSource и PostgreSQL из своих репозиториев сами не обновляются. Варианты:
+
+- раз в месяц, ночью: `sudo apt update && apt list --upgradable`, затем `sudo apt upgrade`. Обновление Docker перезапускает все контейнеры — короткий простой;
+- или разрешить их источник: файл `/etc/apt/apt.conf.d/51unattended-upgrades-local` со строкой `Unattended-Upgrade::Origins-Pattern { "origin=<имя>"; };` — имя видно в `apt-cache policy docker-ce` (поле `o=`). Проверка без установки: `sudo unattended-upgrade --dry-run --debug` — в выводе есть нужный пакет.
+
+**Перезагрузка после обновления ядра.** Вручную в спокойное время или сама: в тот же `51unattended-upgrades-local` строки `Unattended-Upgrade::Automatic-Reboot "true";` и `Unattended-Upgrade::Automatic-Reboot-Time "04:00";`. Перед этим один раз перезагрузи сервер вручную и убедись, что всё поднимается само: `systemctl is-enabled <служба>` — `enabled`, у контейнеров `restart: unless-stopped`, сайт открывается.
+
+**Устаревшая система.** `cat /etc/os-release`. На 04.12.2026: Ubuntu 20.04 — стандартная поддержка закончилась в мае 2025; Debian 11 — LTS закончилась 31.08.2026; Ubuntu 22.04 — стандартная поддержка до мая 2027, переезд пора планировать. Для Ubuntu есть Ubuntu Pro с продлёнными исправлениями; по условиям на [ubuntu.com/pro](https://ubuntu.com/pro) она бесплатна для личного использования на пяти машинах — подходит ли это под твой VPS, читай там же. Переезд — новый сервер на свежей системе по этому чек-листу и перенос данных, а не обновление живого сервера на месте.
+
+**Сетевые настройки ядра (С11).** Отдельным файлом — так их легко откатить:
+
+```
+# /etc/sysctl.d/99-besecurity.conf
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.tcp_syncookies = 1
+net.ipv4.conf.all.log_martians = 1
+```
+
+Применить: `sudo sysctl --system`, затем проверить сайт и вход во втором окне. Откат: удалить файл и перезагрузиться. `rp_filter = 1` при нескольких сетевых интерфейсах или WireGuard может резать нужный трафик — тогда `2`. Строку `net.ipv4.ip_forward = 0` сюда **не** добавлять (раздел «Не делай»).
+
 **Аудит раз в месяц** — [Lynis](https://github.com/CISOfy/lynis) (GPL-3.0):
 
 ```
@@ -235,6 +313,164 @@ sudo apt install lynis && sudo lynis audit system
 ```
 
 В конце отчёта — Warnings, Suggestions и Hardening index. Чини предупреждения, советы применяй выборочно: часть из них для твоего сервера лишняя. Агент разбирает отчёт и предлагает план, а применяет только по «делай».
+
+## 8. Не взломан ли уже сервер (С12)
+
+Только чтение, ничего не меняется. На взломанном VPS обычно находятся майнер, чужой ключ SSH и автозапуск, который всё это возвращает.
+
+```
+awk -F: '$3==0' /etc/passwd                     # пользователи с правами root: должен быть только root
+ls -l /etc/ld.so.preload 2>/dev/null            # файла быть не должно: через него прячут процессы
+sudo ls -l /proc/*/exe 2>/dev/null | grep -E '/tmp|/dev/shm|deleted'   # программы из /tmp или удалённые с диска
+ps aux --sort=-%cpu | head                      # незнакомый процесс на 100% CPU — часто майнер
+sudo ss -tulpn                                  # незнакомые программы на портах
+systemctl list-unit-files --state=enabled       # что запускается при старте
+systemctl list-timers --all                     # задачи systemd по расписанию
+sudo ls -la /etc/cron.* /etc/cron.d /var/spool/cron/crontabs   # задачи cron всех пользователей
+last -a | head -50                              # входы: только твои адреса
+```
+
+Подозрительный юнит: `dpkg -S /etc/systemd/system/<имя>.service` — ответ «not found» значит, файл не из пакета: выясни, кто и зачем его создал. Ключи SSH — раздел 9. Команды `lastlog` в новых Debian может не быть.
+
+По желанию — rkhunter (ставит человек сам): `sudo apt install rkhunter`, сразу после установки `sudo rkhunter --propupd` (запоминает текущее состояние файлов), проверка — `sudo rkhunter --check --sk --rwo` (без пауз, только предупреждения). Если сервер уже под подозрением, `--propupd` запомнит и подменённые файлы — такому результату не доверяй. Ложные тревоги у rkhunter бывают: каждое предупреждение разбирай.
+
+Нашлось подозрительное — **ничего не удаляй и не «чини»**: сначала снимок сервера в панели хостинга, потом план на случай взлома (группа 13, [13-monitoring.md](checklist/13-monitoring.md)).
+
+## 9. Ключи SSH и тихие пути к root (С13, С14)
+
+**Чьи ключи пускает сервер.** Отпечаток и подпись каждого ключа:
+
+```
+for f in /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys; do echo "== $f"; sudo ssh-keygen -lf "$f"; done
+```
+
+Отпечаток своего ключа — на своём компьютере: `ssh-keygen -lf ~/.ssh/id_ed25519.pub`. Его не трогай. Незнакомую строку убирай так: копия файла (`sudo cp authorized_keys authorized_keys.bak`), удалить строку, во **втором окне** войти своим ключом. Оказалось, это был ключ деплоя или бэкапа, — верни строку из копии.
+
+**Ключ деплоя только для деплоя.** В начало его строки в `authorized_keys`:
+
+```
+restrict,command="/home/deploy/deploy.sh" ssh-ed25519 AAAA… github-actions
+```
+
+`restrict` отключает терминал и все пересылки, `command=` запускает только этот скрипт, что бы ни прислал CI. Сразу после правки запусти деплой. Если CI с этим ключом ещё копирует файлы (`rsync`, `scp`), так урезать нельзя — тогда отдельный пользователь `deploy` без sudo и без группы docker.
+
+**Ещё строки в `00-hardening.conf`** (раздел 3): `MaxAuthTries 4`, `LoginGraceTime 60`, `X11Forwarding no`. Затем `sudo sshd -t`, перезапуск, вход во втором окне. Без отдельного плана не ставь:
+
+- `AllowUsers` — забудешь в списке себя или пользователя деплоя, и вход пропадёт;
+- `AllowTcpForwarding no` — оборвутся туннели и autossh (раздел 5).
+
+На своём компьютере вместо `ForwardAgent yes` (пока ты подключён, root на сервере может пользоваться твоими ключами) — `ProxyJump`. Ключи — с паролем; по желанию аппаратный ключ `ssh-keygen -t ed25519-sk` (нужен OpenSSH 8.2+ с обеих сторон).
+
+**Тихие пути к root (С14)** — только чтение:
+
+```
+id <пользователь>; getent group docker sudo        # группа docker = root на сервере
+sudo -l -U <пользователь>                          # NOPASSWD: ALL — плохо
+sudo find / -xdev -perm -4000 -type f 2>/dev/null  # файлы с SUID; про незнакомый — dpkg -S <путь>
+sudo getcap -r / 2>/dev/null                       # файлы с capabilities
+sudo find /etc/cron* /etc/systemd/system /usr/local/bin -perm -o+w -type f   # может менять кто угодно
+```
+
+Как убрать пользователя деплоя из группы docker, не сломав деплой (по отдельному «да»):
+
+1. Скрипт деплоя `/usr/local/bin/deploy.sh`: владелец root, права `755` — менять его может только root.
+2. Разрешение на одну команду: `sudo visudo -f /etc/sudoers.d/deploy`, строка `deploy ALL=(root) NOPASSWD: /usr/local/bin/deploy.sh`. Проверка: `sudo visudo -c` — ошибка в sudoers ломает sudo для всех.
+3. В CI заменить `docker compose …` на `sudo /usr/local/bin/deploy.sh`, прогнать деплой.
+4. Только теперь `sudo gpasswd -d deploy docker` и ещё раз деплой. Откат: `sudo usermod -aG docker deploy`.
+
+Права на запись для всех снимай `sudo chmod o-w <файл>`. SUID снимай, только если точно понятно, что файл не системный.
+
+## 10. Админка через частную сеть (С16, по желанию)
+
+Tailscale ставит человек сам — по [инструкции Tailscale](https://tailscale.com/kb/1031/install-linux). Порядок, чтобы не потерять вход:
+
+1. Веб-консоль хостинга открыта; публичный SSH пока не трогаем.
+2. Tailscale на сервере и на своём компьютере, обе машины в одной сети.
+3. В админке Tailscale для сервера выключить срок ключа (Machines → меню сервера → Disable Key Expiry): по умолчанию ключ узла истекает через 180 дней, и сервер выпадет из сети.
+4. Во **втором окне**: `ssh пользователь@<имя-сервера-в-сети-Tailscale>`. Работает — дальше.
+5. Панели (Portainer, Grafana, pgAdmin) публикуй только на `127.0.0.1` или адрес Tailscale и открывай через эту сеть.
+6. Закрыть публичный SSH — отдельное решение и отдельное «да». Оставить его с входом по ключу (С3) и Fail2Ban тоже нормально: тогда частная сеть нужна для панелей.
+
+Для веб-панелей есть и другой путь — Cloudflare Access или Tunnel (раздел 12): вход через Cloudflare, сама панель из интернета не видна.
+
+## 11. Растяжки: AIDE и auditd (С17)
+
+Ставит человек сам: `sudo apt install aide auditd`.
+
+**auditd** записывает, кто менял важные файлы. Правила — в `/etc/audit/rules.d/besecurity.rules`:
+
+```
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/sudoers -p wa -k sudoers
+-w /etc/sudoers.d/ -p wa -k sudoers
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
+-w /root/.ssh/ -p wa -k sshkeys
+-w /etc/systemd/system/ -p wa -k units
+-w /etc/cron.d/ -p wa -k cron
+```
+
+Ключи пользователей добавь строками `-w /home/<пользователь>/.ssh/ -p wa -k sshkeys`. Загрузить: `sudo augenrules --load`, проверить: `sudo auditctl -l`. Искать: `sudo ausearch -k sshkeys`, сводка — `sudo aureport --summary`.
+
+**AIDE** делает снимок файлов системы и сверяет с ним. `sudo aideinit` создаёт базу и предлагает заменить ею текущую (`/var/lib/aide/aide.db`). Как пакет запускает регулярную сверку на твоей версии — [не проверено]: посмотри `systemctl list-timers | grep -i aide` и `ls /etc/cron.daily/`. После обновлений системы AIDE покажет много изменений — это нормально; базу обновляют тем же `aideinit`.
+
+**Журналы за пределами сервера.** Взломщик первым делом чистит локальные журналы. Простые варианты — пересылка rsyslog на другой сервер или облачный сборщик журналов. Wazuh и похожие системы для одного VPS тяжелы.
+
+## 12. Сайт за Cloudflare (А11, С6, С7)
+
+**Настоящий IP посетителя.** Без него в журнале nginx и в приложении — адреса Cloudflare: баны (С6, С7) бьют по всем сразу, лимиты по IP не работают. Файл `/etc/nginx/conf.d/cloudflare-realip.conf`:
+
+```
+# по строке set_real_ip_from на каждый диапазон из https://www.cloudflare.com/ips-v4 и https://www.cloudflare.com/ips-v6
+set_real_ip_from 173.245.48.0/20;
+# …
+real_ip_header CF-Connecting-IP;
+```
+
+`sudo nginx -t && sudo systemctl reload nginx` (reload сайт не роняет; если `nginx -t` выдал ошибку — не перезагружай). Проверка: в `access.log` — адреса посетителей, а не Cloudflare. Откат: удалить файл, снова reload. Диапазоны Cloudflare меняются редко, но меняются — сверяй раз в квартал. Заголовку `CF-Connecting-IP` можно верить, только когда сервер закрыт от прямых запросов (ниже): иначе его подделает любой.
+
+**Сервер не отвечает в обход Cloudflare (А11).** Проверка со своего компьютера: `curl -sk --resolve <домен>:443:<IP сервера> https://<домен>/ -o /dev/null -w "%{http_code}\n"` — `000` (соединения нет) значит, закрыто. Способы, от простого к сложному:
+
+1. **SSL-режим Full (strict)** в Cloudflare (SSL/TLS → Overview) и настоящий сертификат на сервере (Let's Encrypt или Cloudflare Origin CA). В режиме Flexible Cloudflare ходит к серверу по открытому HTTP.
+2. **Authenticated Origin Pulls** — сервер принимает только запросы с сертификатом Cloudflare. Порядок по документации Cloudflare: в nginx `ssl_client_certificate <сертификат Cloudflare>;` и `ssl_verify_client optional;` → включить переключатель в панели (SSL/TLS → Origin Server) → убедиться, что сайт работает → только теперь `ssl_verify_client on;`. Если сразу поставить `on`, сайт ляжет.
+3. **Фаервол пускает 80 и 443 только с адресов Cloudflare.** Риски: nginx в Docker с опубликованными портами ufw не слушается (раздел 2) — нужна цепочка `DOCKER-USER`; список адресов надо обновлять; уйдёшь с Cloudflare — сайт пропадёт, пока не вернёшь общие правила. Порядок: сначала `sudo ufw allow from <диапазон> to any port 443 proto tcp` для каждого диапазона (и то же для 80), проверка сайта, только потом `sudo ufw delete allow 443/tcp` (и 80). SSH эти правила не трогают, но перед правкой фаервола всё равно копия правил и второе окно (раздел 5).
+4. **Cloudflare Tunnel** (`cloudflared` ставит человек сам) — сервер сам подключается к Cloudflare, входящие 80 и 443 не нужны вовсе. Старые правила закрывай только после проверки сайта через туннель.
+
+Ещё: все DNS-записи сайта идут через Cloudflare (оранжевое облако); IP сервера не светится в записях «DNS only» — `mail.`, `direct.`, MX на тот же сервер, старые поддомены. API-токен Cloudflare — на одну зону, а не Global API Key (К14).
+
+## 13. Docker на сервере (Н1–Н4)
+
+**Что запущено и с какими правами** — только чтение:
+
+```
+docker ps -q | xargs -r docker inspect --format '{{.Name}} privileged={{.HostConfig.Privileged}} net={{.HostConfig.NetworkMode}} pid={{.HostConfig.PidMode}} caps={{.HostConfig.CapAdd}} mounts={{range .Mounts}}{{.Source}} {{end}}'
+docker version                           # версии Engine, containerd и runc (Н3)
+sudo ss -tlnp | grep -E ':2375|:2376'    # Docker API в сети — должно быть пусто (Н4)
+sudo du -sh /var/lib/docker/containers   # сколько занимают журналы контейнеров
+```
+
+Плохо (Н1): `privileged=true`, `net=host`, `pid=host`, `SYS_ADMIN` в caps, среди mounts — `/var/run/docker.sock`, `/` или `/etc`.
+
+**Настройки демона (Н4)** — только по отдельному «да» и ночью: перезапуск Docker перезапускает все контейнеры.
+
+1. Копия: `[ -e /etc/docker/daemon.json.bak ] || sudo cp /etc/docker/daemon.json /etc/docker/daemon.json.bak`. Файла не было — запомни это для отката.
+2. Записать файл **целиком**. Если в нём уже есть ключи (например, `registry-mirrors`), сохранить их:
+
+```json
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" },
+  "live-restore": true,
+  "no-new-privileges": true
+}
+```
+
+3. Проверка: `python3 -m json.tool /etc/docker/daemon.json`. Ошибка значит, что Docker с таким файлом не стартует, — исправь до перезапуска.
+4. `sudo systemctl restart docker`, затем `docker ps` и проверка сайта.
+5. Лимит журналов действует только на пересозданные контейнеры: `docker compose up -d --force-recreate` в папке проекта.
+
+Откат: вернуть копию (или удалить файл, если его не было) и `sudo systemctl restart docker`. Ключ `hosts` в daemon.json не добавляй: при запуске через systemd адрес уже задан флагом `-H`, и Docker откажется стартовать. Управлять Docker со своего компьютера — по SSH: `docker context create <имя> --docker "host=ssh://пользователь@сервер"`, без открытого порта. `no-new-privileges` не даёт программам в контейнерах повышать права через SUID; если какой-то образ после этого не стартует — убери ключ и разберись с образом.
 
 ## Источники
 
@@ -245,4 +481,11 @@ sudo apt install lynis && sudo lynis audit system
 - Fail2Ban на Debian 12 без `auth.log`: [debian-user, 03.2024](https://lists.debian.org/debian-user/2024/03/msg00347.html).
 - Fail2Ban, `ignoreself` и `ignoreip`: комментарии в [config/jail.conf](https://github.com/fail2ban/fail2ban/blob/master/config/jail.conf).
 - sslh: без прозрачного режима сервер видит адрес sslh, прозрачный режим и его сложность — [doc/tproxy.md](https://github.com/yrutschle/sslh/blob/master/doc/tproxy.md).
-- CrowdSec: [установка](https://docs.crowdsec.net/u/getting_started/installation/linux), [allowlists](https://docs.crowdsec.net/docs/local_api/centralized_allowlists).
+- CrowdSec: [установка](https://docs.crowdsec.net/u/getting_started/installation/linux), [allowlists](https://docs.crowdsec.net/docs/local_api/centralized_allowlists), [баунсеры для Cloudflare и nginx](https://docs.crowdsec.net/u/bouncers/intro), [коллекция nginx](https://app.crowdsec.net/hub/author/crowdsecurity/collections/nginx).
+- Разделы 6–13 — идеи из библиотеки ACS (mukul975/Anthropic-Cybersecurity-Skills, Apache-2.0, с Anthropic не связана), пересказаны своими словами: exploiting-ipv6-vulnerabilities, scanning-network-with-nmap-advanced, implementing-patch-management-workflow, hardening-linux-endpoint-with-cis-benchmark, analyzing-persistence-mechanisms-in-linux, detecting-rootkit-activity, detecting-cryptomining-in-cloud, performing-privilege-escalation-on-linux, deploying-tailscale-for-zero-trust-vpn, implementing-file-integrity-monitoring-with-aide, analyzing-linux-audit-logs-for-intrusion, implementing-ddos-mitigation-with-cloudflare, implementing-mtls-for-zero-trust-services, hardening-docker-daemon-configuration, escaping-containers-to-host.
+- Docker: [ключи daemon.json и запрет `hosts` при systemd](https://docs.docker.com/reference/cli/dockerd/); Docker сам включает IP forwarding — [packet filtering](https://docs.docker.com/engine/network/packet-filtering-firewalls/). Redis в официальном образе без защищённого режима — Dockerfile в [docker-library/redis](https://github.com/docker-library/redis).
+- unattended-upgrades: стандартный список источников и ключи `Automatic-Reboot` — [50unattended-upgrades.Ubuntu](https://github.com/mvo5/unattended-upgrades/blob/master/data/50unattended-upgrades.Ubuntu). Сроки поддержки: [Ubuntu](https://ubuntu.com/about/release-cycle), [Debian](https://endoflife.date/debian); [Ubuntu Pro](https://ubuntu.com/pro).
+- OpenSSH: `restrict`, `command=` — [sshd(8), AUTHORIZED_KEYS FILE FORMAT](https://man.openbsd.org/sshd.8#AUTHORIZED_KEYS_FILE_FORMAT).
+- Tailscale: [срок ключа узла](https://tailscale.com/kb/1028/key-expiry), [установка](https://tailscale.com/kb/1031/install-linux).
+- Cloudflare: [режимы SSL](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/), [Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/set-up/zone-level/), [адреса Cloudflare](https://www.cloudflare.com/ips/), [Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/).
+- Fail2Ban: фильтры `nginx-*` — [config/filter.d](https://github.com/fail2ban/fail2ban/tree/master/config/filter.d). AIDE: [aideinit(8)](https://manpages.debian.org/bookworm/aide-common/aideinit.8.en.html).

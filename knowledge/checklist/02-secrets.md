@@ -1,6 +1,6 @@
-# 2. Ключи и секреты (К1–К12)
+# 2. Ключи и секреты (К1–К16)
 
-> Нужна всегда. Главное правило группы: **нашёлся ключ — сначала перевыпусти его у провайдера**, потом разбирайся с кодом и историей git. Актуально на 03.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> Нужна всегда. Главное правило группы: **нашёлся ключ — сначала перевыпусти его у провайдера**, потом разбирайся с кодом и историей git. Актуально на 04.12.2026. Оглавление — [INDEX.md](INDEX.md).
 
 ### К1 · В файлах репозитория нет ключей · критично
 - **Должно быть:** ни одного секретного ключа в файлах проекта, которые попадут или уже попали в git. Git ещё нет — скрипт обходит файлы сам (без `node_modules`, `.git`, `.besecurity`, `.berkn`, `.beseo`) и пишет «истории git нет — проверены только файлы».
@@ -27,10 +27,12 @@
 - **Источник:** 12·3, 20·2, DgFlIFHiJab, Р.
 
 ### К5 · Ключи в переменных окружения, `.env*` в `.gitignore` · высоко
-- **Должно быть:** в репозитории только `.env.example` без значений.
-- **Как проверить:** `git check-ignore .env` печатает `.env` — значит, файл игнорируется (команда одинакова в bash и PowerShell).
-- **Как исправить:** добавить в `.gitignore` строки `.env*` и `!.env.example`. Если `.env` уже в git — `git rm --cached .env` и К3.
-- **Источник:** 27·11, Р.
+- **Должно быть:** в репозитории только `.env.example` без значений. Других файлов с паролями и ключами в git тоже нет: `*.tfstate` и `*.tfvars` (Terraform хранит в них пароли открытым текстом), `.git-credentials`, `.pgpass`, `.netrc`, `.htpasswd`, `.pypirc`, `.npmrc` с `_authToken`, `*.kdbx`, закрытые ключи (`id_rsa`, `id_ed25519`, `id_ecdsa`, `*.pem`, `*.ppk`, `*.p12`, `*.jks`), конфиги WireGuard с `PrivateKey`, `rclone.conf`, `.s3cfg`.
+- **Как проверить:** `git check-ignore .env` печатает `.env` — значит, файл игнорируется (команда одинакова в bash и PowerShell). Остальные файлы по имени ловит скрипт `check_secrets.mjs` (строка «такой файл в репозиторий не кладут»; `.npmrc` с `_authToken` — по содержимому); руками:
+  - bash: `git ls-files | grep -Ei '\.tfstate|\.tfvars|git-credentials|pgpass|netrc|htpasswd|pypirc|\.kdbx$|id_(rsa|ed25519|ecdsa|dsa)$|\.ppk$|\.jks$|rclone\.conf|\.s3cfg'` → пусто
+  - PowerShell: `git ls-files | Select-String -Pattern '\.tfstate|\.tfvars|git-credentials|pgpass|netrc|htpasswd|pypirc|\.kdbx$|id_(rsa|ed25519|ecdsa|dsa)$|\.ppk$|\.jks$|rclone\.conf|\.s3cfg'` → пусто
+- **Как исправить:** добавить в `.gitignore` строки `.env*` и `!.env.example`, а также имена файлов из списка выше. Если файл уже в git — `git rm --cached <файл>` и К3.
+- **Источник:** 27·11, Р; ACS: auditing-terraform-infrastructure-for-security.
 
 ### К6 · Перед каждым коммитом срабатывает сторож ключей · средне
 - **Должно быть:** коммит с ключом не проходит.
@@ -38,7 +40,8 @@
 - **Как исправить:** скопировать `<набор>/scripts/check_secrets.mjs` в `.githooks/check_secrets.mjs` и **дописать** строку в хук. Хук уже есть — не затирай его: команды ниже создают файл, только если его нет, и добавляют строку в конец. Хук кончается на `exec …` или `exit 0` — перенеси строку выше: после них ничего не выполняется. `core.hooksPath` уже указывает на другую папку (`.husky`) — пиши в неё и `git config` не меняй.
   - bash: `mkdir -p .githooks && { [ -f .githooks/pre-commit ] || printf '#!/bin/sh\n' > .githooks/pre-commit; } && { grep -q check_secrets .githooks/pre-commit || printf '\nnode .githooks/check_secrets.mjs --staged || exit 1\n' >> .githooks/pre-commit; } && chmod +x .githooks/pre-commit && git config core.hooksPath .githooks`
   - PowerShell: ``New-Item -ItemType Directory -Force .githooks | Out-Null; $h = Join-Path $PWD '.githooks/pre-commit'; if (-not (Test-Path $h)) { [IO.File]::WriteAllText($h, "#!/bin/sh`n") }; if (-not (Select-String -Quiet check_secrets $h)) { [IO.File]::AppendAllText($h, "`nnode .githooks/check_secrets.mjs --staged || exit 1`n") }; git config core.hooksPath .githooks``
-- **Источник:** Р.
+  - Хук на компьютере можно обойти (`git commit --no-verify`, другой компьютер). Если есть GitHub Actions, тот же скрипт стоит запускать и шагом workflow на `push` и `pull_request`: `node .githooks/check_secrets.mjs` — ключ в коммите уронит проверку.
+- **Источник:** Р; ACS: implementing-secrets-scanning-in-ci-cd.
 
 ### К7 · GitHub не пропускает push с ключом · средне
 - **Должно быть:** Secret scanning и Push protection включены там, где они доступны.
@@ -47,9 +50,9 @@
 - **Источник:** Р.
 
 ### К8 · На хостинге секреты помечены как секретные · средне
-- **Должно быть:** значения ключей нельзя прочитать в панели после сохранения.
-- **Как проверить:** Vercel → Settings → Environment Variables — у ключей пометка Sensitive. На других хостингах — аналогичная настройка.
-- **Как исправить:** пересоздать переменную с пометкой Sensitive.
+- **Должно быть:** значения ключей нельзя прочитать в панели после сохранения. У окружения Preview свои, тестовые значения: боевые ключи оплаты, ИИ и базы в preview-сборки не попадают (А7).
+- **Как проверить:** Vercel → Settings → Environment Variables — у ключей пометка Sensitive; `vercel env ls` — какие значения стоят для Preview. На других хостингах — аналогичная настройка.
+- **Как исправить:** пересоздать переменную с пометкой Sensitive; для Preview завести отдельные тестовые ключи.
 - **Источник:** Р.
 
 ### К9 · Потолок расходов у каждого платного API · критично
@@ -78,3 +81,27 @@
 - **Как проверить:** записана дата последней замены каждого опасного ключа.
 - **Как исправить:** человек: календарное напоминание раз в квартал, замена по шагам К3.
 - **Источник:** Р.
+
+### К13 · Облачный аккаунт: у root нет ключей, у приложения минимум прав · высоко · если есть аккаунт AWS, Google Cloud, Yandex Cloud и т. п.
+- **Должно быть:** у главной учётной записи (root) нет ключей доступа и включена MFA. У каждого приложения своя учётная запись с правами только на свои ресурсы, без `*`. Ключи старше 90 дней и неиспользуемые удалены. На серверах AWS включён IMDSv2, а в user-data серверов (скрипт первого запуска, есть у любого облака) нет паролей и ключей: адрес метаданных `169.254.169.254` — первое, что запрашивает взломщик через SSRF.
+- **Как проверить:** человек, если `aws` уже стоит: `aws iam get-account-summary` (`AccountAccessKeysPresent` = 0, `AccountMFAEnabled` = 1); `aws iam generate-credential-report`, затем `aws iam get-credential-report --query Content --output text | base64 -d` — возраст и последнее использование ключей; `aws ec2 describe-instances --query "Reservations[].Instances[].MetadataOptions.HttpTokens"` → `required`. Полный аудит — Prowler или ScoutSuite, если уже стоят.
+- **Как исправить:** новый ключ → замена в приложении → проверка → удаление старого (К3); ключ, про который неясно, кто им пользуется, сначала выключить, а не удалять. IMDSv2: `aws ec2 modify-instance-metadata-options --instance-id <id> --http-tokens required --http-endpoint enabled` — перед этим убедиться, что программы на сервере не ходят по старому IMDSv1 (метрика `MetadataNoToken`). Секреты из user-data убрать и перевыпустить.
+- **Источник:** ACS: securing-aws-iam-permissions, auditing-cloud-with-cis-benchmarks, detecting-compromised-cloud-credentials, exploiting-server-side-request-forgery; https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-existing-instances.html
+
+### К14 · Токены сервисов урезаны, со сроком и записаны в список с адресом перевыпуска · высоко
+- **Должно быть:** у человека (не в git) есть таблица: ключ или токен → где лежит (хостинг, CI, сервер, свой компьютер) → страница перевыпуска → что сломается при замене. У каждого — минимум прав и срок: Cloudflare API Token на одну зону вместо Global API Key; GitHub fine-grained PAT на нужные репозитории со сроком; deploy keys — только чтение; токены хостинга и DNS — только чтение, где этого хватает. Отдельно помечены ключи, которые не отзываются по одному: у Supabase старые `service_role` и `anon` выключаются только вместе, а новые `sb_secret_` удаляются по одному — на них стоит перейти заранее.
+- **Как проверить:** таблица есть, К12 опирается на неё. Агент собирает имена из `process.env.`, `os.environ`, `.env.example` и `.github/workflows`, человек дописывает кабинеты. Если `gh` стоит и вошёл — `gh api repos/<владелец>/<репо>/keys`: у deploy keys `"read_only": true`. GitHub → Settings → Applications — нет незнакомых OAuth- и GitHub-приложений с доступом к репозиториям.
+- **Как исправить:** выпустить новый узкий токен → заменить → проверить → отозвать старый. Лишние приложения и токены отозвать.
+- **Источник:** ACS: performing-service-account-audit, performing-service-account-credential-rotation, conducting-cloud-incident-response, implementing-api-key-security-controls; https://supabase.com/docs/guides/security/rotate-leaked-api-keys
+
+### К15 · Токены, коды и ключи — из криптостойкого генератора · высоко
+- **Должно быть:** токены сессий, ссылки сброса пароля, коды подтверждения, инвайты и API-ключи для своих пользователей создаются криптостойким генератором. `Math.random()` и модуль `random` в Python предсказуемы: по нескольким значениям можно угадать следующие.
+- **Как проверить:** агент ищет `Math.random(` и `random.` (Python) рядом со словами `token`, `code`, `otp`, `invite`, `reset`, `key`, `secret`, `password`, `referral`; `uuid1()`; время (`Date.now()`, `time.time()`) внутри токена.
+- **Как исправить:** Node — `crypto.randomBytes(32).toString('base64url')`, `crypto.randomUUID()`, `crypto.randomInt(0, 1000000)`; браузер — `crypto.getRandomValues`; Python — `secrets.token_urlsafe(32)`, `secrets.randbelow(10**6)`, `uuid.uuid4()`.
+- **Источник:** ACS: performing-cryptographic-audit-of-application, implementing-api-key-security-controls; https://nodejs.org/api/crypto.html, https://docs.python.org/3/library/secrets.html
+
+### К16 · Чужие ключи и токены в базе зашифрованы · высоко · если продукт хранит чужие ключи
+- **Должно быть:** ключи ИИ-сервисов, которые вводят пользователи, refresh-токены Google и GitHub после входа через OAuth, секреты TOTP и банковские реквизиты хранятся зашифрованными, а ключ шифрования лежит не в той же базе (переменная окружения или KMS). Тогда утёкший дамп не отдаёт чужие аккаунты.
+- **Как проверить:** агент — колонки вроде `openai_key`, `refresh_token`, `totp_secret` в открытом виде; самодельное «шифрование» (base64, XOR, `btoa`); устаревший `crypto.createCipher(`, режим `ecb`, постоянный IV или nonce в коде; подпись через `md5` или `sha1` от секрета и данных.
+- **Как исправить:** Python — `cryptography.fernet.Fernet` (проще всего) или `AESGCM`; Node — `aes-256-gcm` через `createCipheriv` со случайным 12-байтным nonce на каждую запись (хранить рядом с шифртекстом) и `getAuthTag()`; Supabase — Vault (`vault.create_secret`, чтение из `vault.decrypted_secrets` только на сервере). Подпись — HMAC-SHA256. Ключ из пароля — argon2id или PBKDF2-SHA256 от 600 000 итераций.
+- **Источник:** ACS: performing-cryptographic-audit-of-application, implementing-aes-encryption-for-data-at-rest, implementing-envelope-encryption-with-aws-kms; https://cryptography.io/en/latest/fernet/, https://supabase.com/docs/guides/database/vault

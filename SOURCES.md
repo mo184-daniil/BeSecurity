@@ -20,6 +20,7 @@
 | `DgFlIFHiJab` | Ключ в GitHub, персональные данные в ChatGPT, нет уведомления РКН | sakharov_tech | [открыть](https://www.instagram.com/p/DgFlIFHiJab/) |
 | `Dga1zquI8H3` | 12 атак на вайбкод-приложение: /admin, чужой ID, ключи в коде, цена −1, промпт-инъекция | artmaksai | [открыть](https://www.instagram.com/reels/Dga1zquI8H3/) |
 | `Dge1Ojds9qQ` | Учебные проекты по кибербезопасности: ханипот, Wireshark, свой генератор кодов 2FA; код из приложения надёжнее SMS | max_cpa1 | [открыть](https://www.instagram.com/p/Dge1Ojds9qQ/) |
+| `DZmTu7Kgr0W` | Репозиторий на 818 навыков по кибербезопасности для ИИ-агентов (mukul975/Anthropic-Cybersecurity-Skills); идеи забраны своими словами, см. [THIRD_PARTY.md](THIRD_PARTY.md) | artemiy.miller | [открыть](https://www.instagram.com/reel/DZmTu7Kgr0W/) |
 
 ## Репозитории
 

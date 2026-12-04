@@ -132,6 +132,21 @@ class SecretsInFiles(unittest.TestCase):
             self.assertIn(".env.local: такой файл в репозиторий не кладут", p.stdout)
             self.assertNotIn(".env.example:", p.stdout)
 
+    @unittest.skipIf(GIT_SKIP, GIT_SKIP or "")
+    def test_dangerous_files_reported_by_name(self):
+        bad = ["infra/terraform.tfstate", "infra/prod.tfvars", ".git-credentials", ".pgpass", ".netrc",
+               ".htpasswd", ".pypirc", ".s3cfg", "rclone.conf", "vault.kdbx", "deploy.ppk", "release.jks", "id_ecdsa"]
+        with TempGit() as tg:
+            tg.init()
+            for f in bad:
+                tg.write(f, "x\n")
+            tg.write("android/app/debug.keystore", "x\n")
+            p = tg.secrets()
+            self.assertEqual(p.returncode, 1, p.stdout)
+            for f in bad:
+                self.assertIn(f"{f}: такой файл в репозиторий не кладут", p.stdout)
+            self.assertNotIn("debug.keystore", p.stdout)
+
     def test_unknown_flag_exit_2(self):
         with TempGit() as tg:
             p = tg.secrets("--bogus")

@@ -1,10 +1,13 @@
 """Общее для тестов BeSecurity: пути, запуск скриптов, локальный сайт, временный git, фальшивые ключи.
 
-Тесты не ходят в интернет: сайты — на 127.0.0.1, прокси отключены, git — во временных папках.
+Тесты не ходят в интернет: сайты — на 127.0.0.1, DNS через HTTPS и RDAP для check_site.py — тоже заглушки
+на 127.0.0.1 (doh_route, флаги --doh и --rdap), прокси отключены, git — во временных папках.
 Фальшивые ключи собираются во время теста из кусков (fake_keys) и пишутся только во временную папку:
 GitHub не принимает пуш, если в репозитории лежит строка, похожая на настоящий ключ (push protection).
 """
 import http.server
+import importlib.util
+import json
 import os
 import random
 import re
@@ -14,6 +17,8 @@ import subprocess
 import sys
 import tempfile
 import threading
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
@@ -137,27 +142,72 @@ class SiteRun:
         return f"код выхода {self.code}\n{self.out}\n{self.err}"
 
 
-def run_check_site(*args: str, timeout: float = 120) -> SiteRun:
-    return SiteRun(run([sys.executable, CHECK_SITE, *args], timeout=timeout))
+def run_check_site(*args: str, timeout: float = 120, env: dict | None = None) -> SiteRun:
+    return SiteRun(run([sys.executable, CHECK_SITE, *args], env=clean_env(**(env or {})), timeout=timeout))
+
+
+def load_check_site():
+    """check_site.py как модуль — для проверки отдельных функций и шагов в этом же процессе.
+    Загружается в окружении без прокси (как clean_env): urllib читает прокси при загрузке модуля,
+    и запросы к 127.0.0.1 должны идти напрямую. Окружение после загрузки возвращается как было."""
+    spec = importlib.util.spec_from_file_location("check_site_under_test", CHECK_SITE)
+    mod = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(os.environ, clean_env(), clear=True):
+        spec.loader.exec_module(mod)
+    return mod
+
+
+# Ответ DNS через HTTPS в формате JSON Cloudflare и Google: {"Status": 0, "Answer": [{"type": 16, "data": …}]}.
+DNS_TYPES = {"A": 1, "NS": 2, "CNAME": 5, "MX": 15, "TXT": 16, "AAAA": 28, "CAA": 257}
+
+
+def doh_route(records: dict):
+    """Маршрут LocalSite, который отвечает как DoH. records: (имя, тип) → список [(тип, data)] (Status 0),
+    (Status, [(тип, data)]), "NXDOMAIN", "SERVFAIL" или "hang". Нет в records — Status 0 без ответа."""
+    def answer(path: str, headers) -> tuple | str:
+        q = parse_qs(urlsplit(path).query)
+        name = q.get("name", [""])[0].rstrip(".").lower()
+        spec = records.get((name, q.get("type", [""])[0].upper()))
+        if spec == "hang":
+            return "hang"
+        if spec is None:
+            status, ans = 0, []
+        elif spec == "NXDOMAIN":
+            status, ans = 3, []
+        elif spec == "SERVFAIL":
+            status, ans = 2, []
+        elif isinstance(spec, tuple):
+            status, ans = spec
+        else:
+            status, ans = 0, spec
+        body = {"Status": status, "Question": [{"name": name}],
+                "Answer": [{"name": name, "type": DNS_TYPES[t], "TTL": 300, "data": data} for t, data in ans]}
+        return 200, {"Content-Type": "application/dns-json"}, json.dumps(body)
+    return answer
 
 
 class LocalSite:
-    """Маленький сайт на 127.0.0.1 и свободном порту, в потоке. routes: путь → (код, заголовки, тело) или
-    "hang" — соединение принято, ответа нет (зависший адрес). default — ответ на остальные пути.
-    Пути вида "/.besecurity-*" (случайный адрес с точкой) задаются ключом "/.besecurity-*"."""
+    """Маленький сайт на 127.0.0.1 и свободном порту, в потоке. routes: путь → (код, заголовки, тело),
+    "hang" — соединение принято, ответа нет (зависший адрес), или функция (путь с ?запросом, заголовки) → одно
+    из этого. default — ответ на остальные пути. Пути вида "/.besecurity-*" (случайный адрес с точкой) задаются
+    ключом "/.besecurity-*". hits — список (метод, путь, заголовки) всех запросов."""
 
     def __init__(self, routes: dict, default=(404, {}, b"not found")):
         self.routes, self.default = routes, default
         self.release = threading.Event()
+        self.hits: list[tuple[str, str, dict]] = []
         site = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def _answer(self, with_body: bool) -> None:
+                site.hits.append((self.command, self.path, dict(self.headers)))
                 path = self.path.split("?", 1)[0]
                 spec = site.routes.get(path)
                 if spec is None and path.startswith("/.besecurity-"):
                     spec = site.routes.get("/.besecurity-*")
                 spec = site.default if spec is None else spec
+                if callable(spec):
+                    spec = spec(self.path, self.headers)
                 if spec == "hang":
                     site.release.wait(60)  # клиент отвалится по своему таймауту
                     self.close_connection = True

@@ -82,8 +82,10 @@ const PATTERNS = [
 const GENERIC = /(?<name>[A-Za-z0-9_]*(?:secret|token|api_?key|access_?key|private_?key|auth_?key)[A-Za-z0-9_]*)["']?\s*[:=]\s*(?:(?<q>["'])(?<qvalue>[A-Za-z0-9_\-+/=.~]{20,})\k<q>|(?<value>[A-Za-z0-9_\-+/=~]{20,})(?![A-Za-z0-9_\-+/=.~(\[]))/gi;
 
 // Файлы, которым в репозитории не место вовсе — по имени, что бы ни было внутри.
-const BAD_NAMES = /(^|\/)(\.env(\.[\w-]+)?|id_rsa|id_ed25519|.*\.pem|.*\.p12|.*\.pfx|.*\.key)$/;
-const OK_NAMES = /(^|\/)\.env\.(example|sample|template)$/;
+// Кроме .env и ключей: состояние Terraform, сохранённые пароли git, баз, PyPI, rclone и S3, базы паролей KeePass,
+// ключи PuTTY и Java (debug.keystore из шаблона React Native — не секрет, его пропускаем).
+const BAD_NAMES = /(^|\/)(\.env(\.[\w-]+)?|id_rsa|id_ed25519|id_ecdsa|id_dsa|.*\.pem|.*\.p12|.*\.pfx|.*\.key|.*\.ppk|.*\.jks|.*\.keystore|.*\.kdbx|.*\.tfstate(\.backup)?|.*\.tfvars|\.git-credentials|\.pgpass|\.netrc|\.htpasswd|\.pypirc|\.s3cfg|rclone\.conf)$/;
+const OK_NAMES = /(^|\/)(\.env\.(example|sample|template)|debug\.keystore)$/;
 
 // Само найденное значение похоже на пример из документации, заглушку или маску. Смотрим только значение, а не
 // всю строку: настоящий ключ рядом со словом «placeholder» или в <input placeholder="…"> — всё равно ключ.

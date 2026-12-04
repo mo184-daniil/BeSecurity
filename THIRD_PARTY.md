@@ -1,6 +1,6 @@
 # Чужие части и их лицензии
 
-> Скиллы и агенты BeSecurity написаны заново по-русски под наш конвейер и чек-лист. Из открытых связок взяты идеи и отдельные правила — только из репозиториев под MIT. Текст из репозиториев под AGPL, CC-BY-SA и без лицензии не копировался: на них только ссылки. В начале каждого файла агента есть комментарий — откуда что взято.
+> Скиллы и агенты BeSecurity написаны заново по-русски под наш конвейер и чек-лист. Из открытых связок взяты идеи и отдельные правила — только из репозиториев под MIT и Apache-2.0. Текст из репозиториев под AGPL, CC-BY-SA и без лицензии не копировался: на них только ссылки. В начале каждого файла агента есть комментарий — откуда что взято.
 > Лицензии сверены 02.12.2026 по файлу LICENSE в корне каждого репозитория. Скрипты `scripts/` и чек-лист — собственная работа, под [LICENSE](LICENSE) этого репозитория.
 
 ## Что откуда взято (MIT)
@@ -14,6 +14,14 @@
 | [elementalsouls/Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) | `commands/scope.md`, `commands/validate.md`, `skills/hunt-idor`, `skills/hunt-nextjs`, `skills/triage-validation` | (c) 2026 Sachin Sharma | `skills/besecurity-attack` | Область «запрещено всё, что не разрешено»; доказывать вред; ловушка порядка проверок; проверки Next.js |
 | [kulchankas/paranoid](https://github.com/kulchankas/paranoid) | `README.md` | (c) 2026 kulchankas | `skills/besecurity-attack`, `skills/besecurity-recheck` | Цикл «нашёл → доказал → исправили → проверил снова» |
 | [GoldenWing-360/claude-security-skills](https://github.com/GoldenWing-360/claude-security-skills) | `vps-hardening/SKILL.md` | (c) 2026 GoldenWing-360 | `skills/besecurity-server`, `agents/server-hardening.md` | Снимок до изменений; `sshd -t`; второе окно; Docker обходит ufw; без NOPASSWD ALL; аудит `ss -tlnp` |
+
+## Идеи из репозитория под Apache-2.0
+
+Текст и скрипты не копировались: пункты чек-листа и шаги `check_site.py` написаны заново, своими словами и под наш формат. У пункта, где идея пришла отсюда, в источниках стоит `ACS: <имя навыка>`.
+
+| Источник | Лицензия | Правообладатель | Куда | Что взято |
+|---|---|---|---|---|
+| [mukul975/Anthropic-Cybersecurity-Skills](https://github.com/mukul975/Anthropic-Cybersecurity-Skills) (проект сообщества, с Anthropic не связан) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | авторы репозитория (строки copyright и файла NOTICE в репозитории нет) | `knowledge/checklist/` (группы 01–21), `knowledge/incident.md`, `knowledge/server.md`, `scripts/check_site.py` | Темы проверок из 818 навыков: вход и сессии, API и GraphQL, оплата и злоупотребления, сервер и Docker, домен и почта, ловушки, мониторинг и план на инцидент, ИИ-функции, мобильные приложения. Сверено 04.12.2026 |
 
 ## Только ссылки, без заимствования текста
 

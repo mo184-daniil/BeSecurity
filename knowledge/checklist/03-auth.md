@@ -1,12 +1,19 @@
-# 3. Вход, сессии и права на сервере (П1–П15)
+# 3. Вход, сессии и права на сервере (П1–П28)
 
-> n/a, если входа нет совсем. **Если вход только через Telegram** (Mini App): П7, П8, П9, П13 — n/a; П10 — частично; П11, П12 работают иначе — см. ТГ2 и ТГ8 в [15-telegram.md](15-telegram.md). Актуально на 02.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> n/a, если входа нет совсем. **Если вход только через Telegram** (Mini App): П7, П8, П9, П13, П17, П19, П26 — n/a; П10 — частично; П11, П12 работают иначе — см. ТГ2 и ТГ8 в [15-telegram.md](15-telegram.md). Актуально на 04.12.2026. Оглавление — [INDEX.md](INDEX.md).
 
 ### П1 · Каждый роут сам проверяет вход · критично
 - **Должно быть:** каждый API-роут, Server Action, Edge- и serverless-функция сами проверяют, кто вошёл. В Next.js любой Server Action — публичный адрес, даже если кнопки для него нет.
+  - Middleware (`middleware.ts`, в Next.js 16 — `proxy.ts`) — не единственная защита: его `matcher` легко не покрывает `/api/...`.
+  - Закрыт каждый метод: если GET защищён, то PUT, PATCH и DELETE на тот же адрес тоже. Старые версии API (`/api/v1`) удалены или защищены так же.
+  - Служебные роуты (cron, seed, debug, revalidate) проверяют секрет. Функции, у которых платформа не проверяет вход, проверяют вход или подпись вебхука сами.
 - **Как проверить:** агент составляет таблицу ВСЕХ эндпоинтов: «эндпоинт → проверка входа → проверка владельца». Пустая клетка — дыра, если выше по цепочке (middleware, обёртка роута, RLS) проверки тоже нет.
-- **Как исправить:** проверка сессии в начале каждого обработчика или общая обёртка; в Server Action — проверка внутри самой функции, а не только на странице.
-- **Источник:** 27·1, 20·4, Р.
+  - Агент сверяет `matcher` со списком папок `app/api` и ищет `export async function PUT|PATCH|DELETE` рядом с защищённым GET.
+  - Ищет `/v1/`, `legacy`, папки `cron`, `seed`, `debug` и cron-роуты Vercel без `CRON_SECRET`.
+  - Ищет `verify_jwt = false` в `supabase/config.toml` и `--no-verify-jwt` в скриптах деплоя; Firebase `onRequest` и AWS Lambda Function URL с `AuthType: NONE` без своей проверки.
+  - Staging: каждый найденный роут без куки и каждым методом → 401 или 403.
+- **Как исправить:** проверка сессии в начале каждого обработчика или общая обёртка; в Server Action — проверка внутри самой функции, а не только на странице. Vercel Cron: сверять заголовок `Authorization` с `Bearer ${CRON_SECRET}` и отказывать, если переменной нет. Ненужные роуты удалить.
+- **Источник:** 27·1, 20·4, Р; ACS: bypassing-authentication-with-forced-browsing, detecting-shadow-api-endpoints, performing-api-inventory-and-discovery, securing-serverless-functions, performing-serverless-function-security-review; [Vercel Cron](https://vercel.com/docs/cron-jobs/manage-cron-jobs), [Supabase: verify_jwt](https://supabase.com/docs/guides/functions/function-configuration).
 
 ### П2 · Запрос по ID проверяет владельца (IDOR) · критично
 - **Должно быть:** объект по ID отдаётся, меняется и удаляется только его владельцем.
@@ -27,10 +34,10 @@
 - **Источник:** 20·4, Р.
 
 ### П5 · Регистрация и профиль принимают только разрешённые поля · критично
-- **Должно быть:** лишние `role`, `is_admin`, `plan`, `credits` в теле запроса игнорируются; тело запроса целиком в базу не сохраняется.
+- **Должно быть:** лишние `role`, `is_admin`, `plan`, `credits` в теле запроса игнорируются; тело запроса целиком в базу не сохраняется. То же для `email_verified`, `user_id`/`owner_id`, `org_id`/`team_id`, `status`, `price`/`amount`, `stripe_customer_id` и вложенных объектов (`profile.role`).
 - **Как проверить:** агент ищет `...req.body`, `update(body)`, `**data`, `Object.assign(user, body)`. Staging: регистрация и правка профиля с лишним `"role":"admin"` → роль обычная.
 - **Как исправить:** схема с явным списком полей (zod `.pick()`/`.strict()`, pydantic-модель) и запись только этих полей.
-- **Источник:** 12·7, 20·15.
+- **Источник:** 12·7, 20·15; ACS: exploiting-mass-assignment-in-rest-apis, testing-api-for-mass-assignment-vulnerability.
 
 ### П6 · Админка закрыта входом и ролью на сервере · критично
 - **Должно быть:** админка закрыта проверкой роли на сервере, а не «секретным адресом». `/admin` в поле логина ничего не даёт.
@@ -65,9 +72,13 @@
 
 ### П11 · Сессии истекают, выход гасит сессию на сервере · высоко · в Mini App иначе (ТГ2, ТГ8)
 - **Должно быть:** «Выйти» гасит сессию на сервере; смена пароля гасит остальные сессии; короткий срок токена доступа.
+  - При входе выдаётся новый идентификатор сессии. Иначе кука, подсунутая заранее, остаётся рабочей («фиксация сессии»).
+  - Refresh-токен одноразовый: повторное использование старого гасит всю сессию.
 - **Как проверить:** **на Supabase** короткий токен доступа (JWT) после выхода продолжает работать до истечения срока — по умолчанию 1 час, это так задумано, а не дыра. Поэтому тест «скопируй куку, выйди, подставь в другой браузер» на Supabase даст ложную тревогу. Проверяй две вещи: после выхода **не работает обновление сессии** (refresh-токен погашен), и срок JWT в настройках Auth не больше 1 часа. Для своих сессий на сервере тест с кукой подходит как есть.
-- **Как исправить:** при выходе отзывать сессию на сервере (у Supabase — `signOut`), срок токена доступа ≤ 1 часа, при смене пароля — выход со всех устройств.
-- **Источник:** 9·4, 27·15, Р.
+  - Свои сессии: агент ищет express-session без `req.session.regenerate()` после проверки пароля (Django меняет ключ сессии в `login()` сам).
+  - Свои refresh-токены: хранятся ли хешем и помечаются ли использованными.
+- **Как исправить:** при выходе отзывать сессию на сервере (у Supabase — `signOut`), срок токена доступа ≤ 1 часа, при смене пароля — выход со всех устройств. Новая сессия при входе (`req.session.regenerate()`). В Supabase одноразовость refresh-токенов включена по умолчанию: защиту от повторного использования (Auth → Advanced Settings) не выключать.
+- **Источник:** 9·4, 27·15, Р; ACS: testing-jwt-token-security, detecting-oauth-token-theft; [Supabase: сессии](https://supabase.com/docs/guides/auth/sessions).
 
 ### П12 · Токен входа не в `localStorage` · средне · [спорно]
 - **Должно быть:** токен — в куке с нужными флагами (З4). **[спорно]** Supabase по умолчанию хранит сессию в `localStorage`; тогда обязательны CSP и защита от XSS (В3, З3). В Mini App сессия идёт заголовком (ТГ8).
@@ -76,10 +87,10 @@
 - **Источник:** 20·10.
 
 ### П13 · Ссылки сброса пароля одноразовые и короткие · средне · n/a при входе через Telegram
-- **Должно быть:** ссылка сброса работает один раз и недолго.
-- **Как проверить:** staging: запросить сброс и открыть ссылку дважды → второй раз отказ.
-- **Как исправить:** одноразовый токен со сроком (у провайдера входа — настройка срока ссылки).
-- **Источник:** 27·17.
+- **Должно быть:** ссылка сброса работает один раз и недолго. То же для magic link и кодов из почты и SMS: один раз, до 15 минут, не больше 5 попыток ввода на код, новый код гасит старый. Код создаётся криптостойким генератором (`crypto.randomInt`, `secrets.randbelow`), не `Math.random`.
+- **Как проверить:** staging: запросить сброс и открыть ссылку дважды → второй раз отказ. Агент: у своих кодов есть срок и счётчик попыток; нет `Math.random` рядом с `otp`/`code`.
+- **Как исправить:** одноразовый токен со сроком (у провайдера входа — настройка срока ссылки); у своих кодов — срок и счётчик попыток в базе, списываемый атомарно (О8).
+- **Источник:** 27·17; ACS: testing-api-authentication-weaknesses, exploiting-race-condition-vulnerabilities.
 
 ### П14 · — слит в Л1
 Журнал неудачных входов и торможение после N ошибок теперь часть пункта Л1 ([08-limits.md](08-limits.md)).
@@ -89,3 +100,130 @@
 - **Как проверить:** агент ищет в коде, seed-файлах, миграциях.
 - **Как исправить:** удалить такие аккаунты из сидов и из боевой базы (удаление из базы — человек), тестовые пользователи — только в staging.
 - **Источник:** Р.
+
+### П16 · Токен входа (JWT) проверяется, а не просто читается · критично · n/a, если JWT нет
+- **Должно быть:**
+  - Сервер проверяет подпись каждого токена; разрешённые алгоритмы перечислены в коде. Токен с `alg: none` или с подменой RS256 на HS256 отклоняется.
+  - Проверяются срок (`exp`), издатель (`iss`) и получатель (`aud`). Секрет подписи случайный, от 32 байт; заголовки токена `jku`, `x5u`, `jwk` игнорируются.
+  - Содержимое токена может прочитать любой: секретов и лишних личных данных в нём нет.
+- **Как проверить:**
+  - Агент: PyJWT `jwt.decode(` без `algorithms=` или с `verify_signature: False`; `jsonwebtoken` — `jwt.decode(` там, где решается доступ (подпись он не проверяет), и `jwt.verify(` без `algorithms`; `jose` — `jwtVerify(` без `issuer`/`audience`; слабый `JWT_SECRET` в `.env.example`.
+  - Supabase: на сервере (middleware/proxy, Server Components, роуты) права решаются по `getSession()` — он читает куку без проверки подписи.
+  - Staging: токен с `alg: none`, с изменённым `sub` или `role`, с истёкшим сроком → 401.
+- **Как исправить:** PyJWT `jwt.decode(token, key, algorithms=["HS256"], audience=..., options={"require": ["exp", "sub"]})`; jsonwebtoken `jwt.verify(token, key, { algorithms: ["HS256"], issuer, audience })`; jose `jwtVerify(token, key, { issuer, audience })`. Секрет — `openssl rand -base64 48`. Supabase на сервере — `getClaims()` (или `getUser()`).
+- **Источник:** ACS: exploiting-jwt-algorithm-confusion-attack, performing-jwt-none-algorithm-attack, testing-for-json-web-token-vulnerabilities, testing-jwt-token-security, implementing-jwt-signing-and-verification; [Supabase: getClaims на сервере](https://supabase.com/docs/guides/auth/server-side/nextjs).
+
+### П17 · Вход через Google, GitHub и др. не даёт угнать чужой аккаунт · критично · если есть вход через OAuth
+- **Должно быть:**
+  - `state` создаётся и сверяется, есть PKCE; адрес возврата (`redirect_uri`) совпадает точно, без масок; нет `response_type=token`; `client_secret` только на сервере.
+  - ID-токен проверен: подпись, `iss`, `aud` равен твоему client_id. Права (scopes) минимальные.
+  - Аккаунты склеиваются по почте, только если провайдер подтвердил почту (`email_verified`).
+- **Как проверить:**
+  - Агент: свой OAuth без `state` и `code_verifier`; Auth.js с `allowDangerousEmailAccountLinking: true`; Google-токен декодируется без `verifyIdToken`; `NEXT_PUBLIC_…SECRET`.
+  - Человек: маски `*.vercel.app` и `**` в адресах возврата у Google/GitHub и в Supabase → Authentication → URL Configuration.
+  - Staging: вход со старым `state` → отказ. Зарегистрироваться по паролю на почту второго тестового аккаунта, не подтверждая её, затем войти через Google этим аккаунтом → пароль из первого шага не открывает аккаунт.
+- **Как исправить:** готовая библиотека (Auth.js, Better Auth, Supabase Auth, Authlib). Google-токен — `client.verifyIdToken({ idToken, audience })` из `google-auth-library`, в Python — `id_token.verify_oauth2_token(token, requests.Request(), CLIENT_ID)`. Точные адреса возврата, отдельные OAuth-приложения для боевого сайта и превью.
+- **Источник:** ACS: exploiting-oauth-misconfiguration, testing-oauth2-implementation-flaws, configuring-oauth2-authorization-flow, performing-oauth-scope-minimization-review.
+
+### П18 · Ссылки в письмах строятся из своего адреса, а не из заголовка запроса · высоко
+- **Должно быть:** адрес сайта в письмах сброса пароля, приглашениях и magic link берётся из настройки (`SITE_URL`), а не из `Host` или `X-Forwarded-Host`. Иначе злоумышленник просит сброс пароля жертвы со своим заголовком, и ссылка с токеном ведёт на его домен.
+- **Как проверить:**
+  - Агент: `req.headers.host`, `req.get('host')`, `headers().get('host')` или `get('origin')` рядом с `redirectTo`/`emailRedirectTo`; FastAPI `request.base_url` или `url_for` в письмах; Django `build_absolute_uri` при `ALLOWED_HOSTS = ['*']`; `x-forwarded-host`.
+  - Staging: сброс пароля своего тестового аккаунта с заголовком `X-Forwarded-Host: evil.example` → ссылка в письме ведёт на твой домен.
+- **Как исправить:** `SITE_URL` из переменной окружения; Django — список `ALLOWED_HOSTS`; Starlette/FastAPI — `TrustedHostMiddleware(allowed_hosts=[...])`; Supabase — Site URL и узкий список Redirect URLs (человек).
+- **Источник:** ACS: testing-for-host-header-injection, performing-web-cache-poisoning-attack.
+
+### П19 · По ответам нельзя узнать, зарегистрирована ли почта · средне · n/a при входе через Telegram
+- **Должно быть:** вход, регистрация и сброс пароля отвечают одинаково (текст и код ответа) для существующей и несуществующей почты: «если такая почта есть, мы отправили письмо».
+- **Как проверить:**
+  - Агент: тексты «User not found», «Email already registered», «Пользователь не найден»; разные коды 404 и 401 на вход.
+  - Supabase `signUp` на занятую почту старается этого не раскрывать — свою проверку «почта занята» поверх него не добавлять.
+  - Staging: сброс пароля на существующую и выдуманную почту → одинаковый ответ.
+- **Как исправить:** одно сообщение на оба случая, разница только в письме на эту почту; плюс лимиты Л1.
+- **Источник:** ACS: testing-api-authentication-weaknesses; [Supabase: signUp](https://supabase.com/docs/reference/javascript/auth-signup).
+
+### П20 · Свою двухфакторную проверку нельзя обойти · высоко · если 2FA сделана в проекте
+- **Должно быть:** дополняет второй фактор у админов (П6) и у пользователей (П26).
+  - До ввода кода сервер не пускает ни на одну страницу и ни в один API.
+  - На код — не больше 5 попыток и короткий срок; нельзя прислать много кодов одним запросом или параллельно.
+  - Резервные коды хранятся хешем и одноразовые. Выключить 2FA можно только с паролем или кодом.
+- **Как проверить:**
+  - Агент: флаг «2FA пройдена» в куке или `localStorage`, который ставит браузер; полная сессия выдаётся уже после пароля; в Supabase серверный код и RLS не смотрят на `aal`.
+  - Staging: после пароля, не вводя код, открыть `/dashboard` и API напрямую → отказ; 10 неверных кодов → блок.
+- **Как исправить:**
+  - До второго шага — «полусессия» без доступа к данным; счётчик попыток списывается атомарно (О8).
+  - Supabase: `supabase.auth.mfa.getAuthenticatorAssuranceLevel()` и ограничивающая (`as restrictive`) политика RLS `(select auth.jwt()->>'aal') = 'aal2'` на важных таблицах.
+- **Источник:** ACS: testing-for-business-logic-vulnerabilities, exploiting-race-condition-vulnerabilities, performing-graphql-security-assessment; [Supabase MFA](https://supabase.com/docs/guides/auth/auth-mfa).
+
+### П21 · Смена почты, пароля и 2FA — с повторной проверкой и письмом · высоко
+- **Должно быть:** смена почты, пароля, 2FA, реквизитов выплат и удаление аккаунта требуют свежего входа или текущего пароля — украденная кука не даёт забрать аккаунт насовсем. Новая почта подтверждается письмом, на старую уходит уведомление «это были не вы?».
+- **Как проверить:**
+  - Агент: обработчики смены почты и пароля (`updateUser`, `change_email`, `set_password`) без проверки текущего пароля и без письма на старую почту.
+  - Человек, Supabase: в настройках провайдера Email включён «Secure email change» (подтверждение с обеих почт). В настройках паролей — «Require reauthentication when changing password» или «Require current password when changing password».
+  - Staging: с одной только кукой сменить почту → без пароля отказ.
+- **Как исправить:** настройки провайдера входа. В своём коде — поле `last_reauth_at` и правило «не старше 5–10 минут» перед опасным действием; письмо на старую почту.
+- **Источник:** ACS: testing-for-business-logic-vulnerabilities, performing-csrf-attack-simulation, hunting-saas-sso-token-abuse; [Supabase: защита паролей](https://supabase.com/docs/guides/auth/password-security).
+
+### П22 · Команды и организации: в чужую не попасть · критично · если есть команды или рабочие пространства
+- **Должно быть:**
+  - Текущая организация определяется на сервере по сессии и членству в базе, а не по `X-Org-Id`, параметру или телу запроса.
+  - Приглашение одноразовое, со сроком и привязано к почте приглашённого. Роль выше своей выдать нельзя.
+  - Удаление из команды и понижение роли действуют сразу.
+- **Как проверить:**
+  - Агент: `org_id`, `team_id`, `workspace_id` из `req.body`, `searchParams` или заголовков без проверки членства; RLS по `org_id` без таблицы членства; роль только в JWT (custom claims живут до обновления токена).
+  - Staging: A подставляет `org_id` организации B → 403; принять приглашение, выписанное на другую почту, → отказ; админ делает себя владельцем → отказ.
+- **Как исправить:** одна серверная функция «текущая организация» с проверкой членства; RLS через `exists (select 1 from members where …)`. Приглашение: случайный токен, в базе хеш, срок 7 дней, сверка почты. Роль проверять по базе, а не по токену.
+- **Источник:** ACS: testing-for-broken-access-control, testing-for-business-logic-vulnerabilities, exploiting-broken-function-level-authorization.
+
+### П23 · API отдаёт только нужные экрану поля · высоко
+- **Должно быть:** в ответах API и в данных страницы нет чужих почт, телефонов, хешей и внутренних флагов только потому, что они есть в объекте.
+- **Как проверить:**
+  - Агент, Supabase: `select('*')` или `.select()` на таблицах с личными колонками. RLS ограничивает строки, а не колонки: публичная `profiles` с колонкой `email` отдаёт его всем.
+  - Express — `res.json(user)`; FastAPI — роуты без `response_model`; Prisma — `findMany`/`findUnique` без `select`; DRF — `fields = '__all__'`; Next.js — целый объект пользователя в клиентском компоненте.
+  - Staging: DevTools → Network — есть ли в ответе поля, которых нет на экране.
+- **Как исправить:**
+  - Явный список полей: FastAPI `response_model=UserPublic`, Prisma `select`.
+  - Supabase: публичное — в отдельной таблице или view. Права на колонки тоже работают, но сначала нужен `revoke select` на всю таблицу, потом `grant select (id, name, …)`, иначе запрет колонки не действует.
+- **Источник:** ACS: exploiting-excessive-data-exposure-in-api, detecting-broken-object-property-level-authorization, testing-for-sensitive-data-exposure; [Supabase: права на колонки](https://supabase.com/docs/guides/database/postgres/column-level-security).
+
+### П24 · Ключи API, которые продукт выдаёт пользователям, хранятся как пароли · высоко · если есть API для клиентов
+- **Должно быть:**
+  - Ключ случайный, от 32 байт, с префиксом продукта (`myapp_live_…`), чтобы сканеры секретов его узнавали.
+  - Ключ показывается один раз; в базе — хеш SHA-256 и последние 4 символа.
+  - У ключа есть права, срок, отметка «последнее использование», отзыв и свой лимит (Л2). Передаётся заголовком, не в адресе (К11).
+- **Как проверить:** агент: таблица ключей с колонкой открытого ключа; ключ из `uuid` или `Math.random`; поиск ключа сравнением открытого текста.
+- **Как исправить:** `crypto.randomBytes(32).toString('base64url')` или `secrets.token_urlsafe(32)`; в базу `sha256(ключ)`, поиск по хешу; кнопки «отозвать» и «перевыпустить».
+- **Источник:** ACS: implementing-api-key-security-controls.
+
+### П25 · Пользователь видит свои входы и может выйти на всех устройствах · средне
+- **Должно быть:** письмо о входе с нового устройства или из новой страны; список активных сессий и кнопка «выйти на всех устройствах»; у админов сессия короткая — часы, а не недели.
+- **Как проверить:** агент: есть ли учёт сессий с устройством и письмо о новом входе; в Supabase «выйти везде» вызывает `signOut({ scope: 'global' })`.
+- **Как исправить:** таблица сессий (устройство, IP, время) и письмо при новом устройстве, либо готовый список сессий провайдера входа, если он есть.
+- **Источник:** ACS: detecting-anomalous-authentication-patterns, hunting-credential-stuffing-attacks, hunting-saas-sso-token-abuse, detecting-oauth-token-theft.
+
+### П26 · У пользователей есть passkey или приложение-аутентификатор · средне · n/a при входе через Telegram
+- **Должно быть:** второй фактор или passkey доступен всем, а не только админам (П6). SMS — самый слабый вариант. Фишинговый сайт-прокси выманит пароль и код из SMS или приложения, а passkey — нет.
+- **Как проверить:**
+  - Агент: есть ли MFA или passkey для обычных пользователей.
+  - Если WebAuthn написан своими руками: проверяются RP ID и origin; challenge одноразовый, с коротким сроком; проверяется user verification; восстановление не слабее входа.
+- **Как исправить:**
+  - Средствами провайдера: в Supabase Auth есть TOTP и телефон, passkey — в бете (с мая 2026); passkey есть также в Clerk, Auth0, Better Auth (плагин passkey).
+  - Свой код: `@simplewebauthn/server` (Node), `webauthn` или `fido2` (Python).
+- **Источник:** ACS: implementing-passwordless-authentication-with-fido2, implementing-hardware-security-key-authentication, performing-initial-access-with-evilginx3; [Supabase MFA](https://supabase.com/docs/guides/auth/auth-mfa), [Supabase passkeys](https://supabase.com/docs/guides/auth/passkeys).
+
+### П27 · Вход для компаний через SAML проверяется библиотекой · критично · n/a без SAML
+- **Должно быть:** своей проверки SAML нет. Поддерживаемая библиотека проверяет подпись самого утверждения (не только ответа), `Audience`, срок `NotOnOrAfter` и `InResponseTo`. XML разбирается без внешних сущностей (В11).
+- **Как проверить:** агент: ручной разбор `SAMLResponse` через `xml2js`, `lxml`, `xml.etree`; устаревшие версии библиотек SAML в lock-файле.
+- **Как исправить:** актуальная версия `python3-saml` или `@node-saml/node-saml`; или SAML у провайдера входа (Supabase SSO, Auth0, WorkOS).
+- **Источник:** ACS: implementing-saml-sso-with-okta, testing-for-xml-injection-vulnerabilities.
+
+### П28 · WebSocket и realtime: вход и права на каждое сообщение · высоко · если есть чат или живые обновления
+- **Должно быть:**
+  - Вход проверяется при подключении: токен в первом сообщении или кука, а не только в адресе (адреса пишутся в журналы). Сервер сверяет `Origin`, иначе чужой сайт откроет соединение с куками жертвы.
+  - Права проверяются на каждое действие и подписку на комнату; после выхода соединение рвётся; есть лимиты на размер и частоту сообщений; только `wss://`.
+- **Как проверить:**
+  - Агент: Socket.IO — `io.on('connection'` без проверки токена, `socket.join(roomId)` без проверки членства (это IDOR, П2); `ws` без проверки `req.headers.origin`; нет `maxHttpBufferSize`.
+  - Supabase: `supabase.channel(` с личными данными без `config: { private: true }`. Pusher и Ably: эндпоинт авторизации канала не проверяет членство.
+  - Staging: A подписывается на канал B → отказ; подключение с `Origin: https://evil.example` → отказ.
+- **Как исправить:** `io.use(...)` с проверкой токена и проверка членства в каждом обработчике. Supabase: приватные каналы с политиками RLS на `realtime.messages` и выключенный «Allow public access» в настройках Realtime; Postgres Changes подчиняются RLS таблицы (Б1).
+- **Источник:** ACS: exploiting-websocket-vulnerabilities, testing-websocket-api-security; [Supabase Realtime Authorization](https://supabase.com/docs/guides/realtime/authorization).
