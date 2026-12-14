@@ -4,18 +4,19 @@
 
 A security check of **your own** website, SaaS or Telegram bot with an AI agent: first recon and an attack on yourself, then a plan, then fixes for known issues and a re-check of every fixed item.
 
-For people who build services with AI and don't consider themselves programmers. Works in Claude Code, Codex and Cursor. The kit itself — skills, checklists, report templates — is written in Russian. Facts, versions and star counts are as of 2 December 2026.
+For people who build services with AI and don't consider themselves programmers. Works in Claude Code, Codex and Cursor. The kit itself — skills, checklists, report templates — is written in Russian. Facts, versions and star counts are as of 2 December 2026; the payments part is as of 14 December 2026.
 
 ## How it works
 
 | Stage | What happens | Who does it | What you get |
 |---|---|---|---|
 | 0. Scripts | Keys in files and git history, exposed `.env`, `.git`, backups, headers, CSP, CORS, keys in page code — free, no AI tokens | `scripts/` | a report section |
-| 1. Audit | All the code, read-only: **quick** — the 43 most common holes, the report lists only what was found, misses some; **full** — a 230-item checklist | auditor agent | `.besecurity/report-<date>.md` (a second audit on the same day — `report-<date>-2.md`) |
+| 1. Audit | All the code, read-only: **quick** — the 48 most common holes, the report lists only what was found, misses some; **full** — a 243-item checklist | auditor agent | `.besecurity/report-<date>.md` (a second audit on the same day — `report-<date>-2.md`) |
 | 2. Attack | Optional: 12 manual attacks and AI pentesters — **only on your staging** (a copy of the site with test data) and with an authorization file | pentester agent | a report addendum |
 | 3. Plan | What to fix first, what the agent does, what you do yourself | main skill | `.besecurity/plan.md` |
 | 4. Fix | Only after your «ок» ("ok"), item by item | fixer agent | code changes + marks in the plan |
 | 5. Re-check | The same checks for what was fixed: closed or not | auditor | updated report |
+| Payments | If you take money: a map of every path that gives a person something paid, 23 items, the rules of your payment provider, 24 attack tests with a stubbed provider | auditor agent | a report section and tests in your project |
 | Server | If you have your own VPS: SSH hardening without the risk of locking yourself out, only after «делай» ("go") | server agent | `.besecurity/server-<date>.md` |
 
 Before any change the agent **always stops** and waits for "ok". Reports live in the `.besecurity/` folder at the root of the working copy (if the agent runs in a git worktree — in the worktree, not in the main copy). The agent puts a `.gitignore` with a single `*` line inside it so reports never end up in git; alternatively, add `.besecurity/` to `.git/info/exclude` (local, just for you) or to `.gitignore` (for everyone).
@@ -68,8 +69,9 @@ Open the AI in your project folder and say:
 |---|---|
 | `/besecurity` (in the plugin — `/besecurity:besecurity`) or "check my project's security before launch" | The whole pipeline: stages 0–3 and a stop before any changes |
 | "ok" or "ok 1, 3, 5" | Fixes the approved plan rows, then re-checks |
-| "quick security check" | The pipeline with a quick audit: 43 common holes instead of 230 items, fewer tokens, but misses some |
+| "quick security check" | The pipeline with a quick audit: 48 common holes instead of 243 items, fewer tokens, but misses some |
 | "continue the security check" | Picks up where it stopped, using `.besecurity/state.md` |
+| "check my payments" or `/besecurity-payments` (in the plugin — `/besecurity:besecurity-payments`) | Money only: can someone get the product for free, get one payment credited twice, or take a refund and keep the product. YooKassa, CloudPayments, Robokassa, T-Bank, Stripe, Paddle, Telegram Stars, crypto |
 | "check for keys in git" | Stage 0 only |
 | "attack my staging" | Stage 2 — first you'll need an authorization file ([template](knowledge/templates/authorization.md)) |
 | "is my server being attacked" | VPS track: recon and a plan, nothing changes without "go" |
@@ -93,8 +95,10 @@ On Windows without the `python` command — use `py`. The scripts set UTF-8 and 
 ```
 skills/besecurity/          main skill: walks you through the pipeline
 skills/besecurity-*/        stages: scan, audit, attack, plan, fix, recheck, server
+skills/besecurity-payments/ payments check; besecurity-payments-attack — attack tests for it
 agents/                     Claude Code agents: security-auditor, security-pentester, security-fixer, server-hardening
 knowledge/checklist/        INDEX.md (one line per item) + 21 groups, coverage of the reels
+knowledge/payments.md       payment providers: signatures, statuses, retries, refunds, pitfalls of each
 knowledge/tools.md          tools: install and run commands, verdict, "what not to use"
 knowledge/law.md            what you may test, the Russian Criminal Code, hosting rules
 knowledge/server.md         VPS hardening step by step, with rollback

@@ -89,6 +89,26 @@ class ItemsTest(unittest.TestCase):
         missing = re.findall(r"нет таких пунктов: (.*?) \(", out)
         self.assertEqual(code, 0, f"нет в файлах групп: {missing}")
 
+    def test_counts_in_texts_match_checklist(self):
+        """Числа «243 пункта» и «48 частых дыр» в текстах совпадают с чек-листом: добавил пункт — поправь тексты."""
+        _, out = run("ids", "all")
+        total = len(re.findall(r"[А-ЯЁ]{1,3}\d+", re.sub(r"(?m)^.*?\): ", "", out)))
+        fast = len(re.findall(r"^\| [А-ЯЁ]{1,3}\d+ \|", text(os.path.join(CHECK, "fast.md")), re.M))
+        places = {
+            "README.md": (total, fast), "README.en.md": (total, fast), "AGENTS.md": (total, fast),
+            ".claude-plugin/plugin.json": (total, fast), "skills/besecurity/SKILL.md": (total, fast),
+            "skills/besecurity-audit/SKILL.md": (total, fast), "knowledge/checklist/fast.md": (total, fast),
+            "knowledge/checklist/INDEX.md": (total, fast), "knowledge/templates/report.md": (total, fast),
+        }
+        num = re.compile(r"(?<![\w.,·-])(\d{2,3})[ -](?=(?:сам\w+ )?част\w+ дыр|пункт|(?:most )?common holes|item)")
+        for name, allowed in places.items():
+            body = text(os.path.join(ROOT, *name.split("/")))
+            for n in allowed:
+                self.assertRegex(body, rf"(?<!\d){n}(?!\d)", f"{name}: нет числа {n}")
+            # «23 пункта» об оплате — не счёт чек-листа: проверяем только числа больше 30
+            wrong = {int(m) for m in num.findall(body)} - set(allowed)
+            self.assertEqual({n for n in wrong if n > 30}, set(), f"{name}: старое число пунктов")
+
 
 if __name__ == "__main__":
     unittest.main()

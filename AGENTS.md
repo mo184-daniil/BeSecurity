@@ -11,6 +11,7 @@
 | Главный скилл (ведёт по конвейеру) | `skills/besecurity/SKILL.md` |
 | Скиллы этапов | `skills/besecurity-scan`, `-audit`, `-attack`, `-plan`, `-fix`, `-recheck`, `-server` |
 | Чек-лист: оглавление и 21 группа | `knowledge/checklist/INDEX.md`, `knowledge/checklist/01-…21-*.md` |
+| Оплата: проверка и тест-атаки | `skills/besecurity-payments`, `skills/besecurity-payments-attack`; правила ЮKassa, CloudPayments, Robokassa, Stripe, Paddle, Stars, крипты — `knowledge/payments.md` (читай только раздел своей платёжки) |
 | Инструменты, закон, сервер, связки | `knowledge/tools.md`, `law.md`, `server.md`, `bundles.md` |
 | Шаблоны отчёта, плана, состояния, разрешения | `knowledge/templates/` |
 | Скрипты (Node 18+, Python 3.10+) | `scripts/check_secrets.mjs`, `scripts/check_site.py`; `scripts/items.py` — пункты чек-листа без лишнего: `audit <группы>` и `ids <группы>` для этапа 1, `fix <ID…>` для плана, `show <ID>` для правки (файлы групп целиком не читай) |
@@ -22,12 +23,13 @@
 | Этап | Что | Скилл | Пишет в проект человека |
 |---|---|---|---|
 | 0 | Скрипты без токенов | `besecurity-scan` | `.besecurity/report-<дата>.md` (новый аудит в тот же день — `report-<дата>-2.md`; имя — в `state.md`) |
-| 1 | Аудит всего кода, только чтение: быстрый (43 частые дыры, ловит не всё) или полный (230 пунктов) | `besecurity-audit` | тот же отчёт |
+| 1 | Аудит всего кода, только чтение: быстрый (48 частых дыр, ловит не всё) или полный (243 пункта) | `besecurity-audit` | тот же отчёт |
 | 2 | Атака на свой staging — только по файлу разрешения | `besecurity-attack` | раздел отчёта, `.besecurity/evidence/<дата>/` |
 | 3 | План: приоритеты, кто чинит | `besecurity-plan` | `.besecurity/plan.md` |
 | 4 | Исправление — **только после «ок»** человека | `besecurity-fix` | правки + отметки в plan.md |
 | — | Выкладка правок на сайт — делает человек; до неё правки сайта сверяются по коду и локально, статус «ждёт выкладки» | — | — |
 | 5 | Повторная проверка только исправленного | `besecurity-recheck` | отчёт, plan.md, state.md |
+| — | Только оплата — отдельно: «проверь оплату» | `besecurity-payments`, потом по желанию `besecurity-payments-attack` | тот же отчёт, режим «оплаты» |
 | — | Свой VPS — отдельно, план и «делай» | `besecurity-server` | `.besecurity/server-<дата>.md` |
 
 Состояние — `.besecurity/state.md`: чтобы продолжить, читай только его. Папка `.besecurity/` — в корне текущей рабочей копии (в git worktree — в worktree); в ней `.gitignore` со строкой `*`, чтобы отчёты не попали в git. Главный скилл ведёт по порядку и останавливается перед этапом 4. Каждый этап можно запустить отдельно. Нет механизма сабагентов — выполняй SKILL.md этапа сам. Есть — сабагент файлы в `.besecurity/` не пишет, а возвращает раздел отчёта и статусы текстом; пишет главная сессия.
