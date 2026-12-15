@@ -23,8 +23,8 @@
 ### Ф4 · Загруженный файл обрабатывается безопасно · высоко
 - **Должно быть:** проверить тип и размер (Ф1, Ф2) мало — опасна и обработка.
   - SVG не отдаётся картинкой с основного домена (внутри может быть JavaScript) и не разбирается с внешними сущностями (В11).
-  - Архивы распаковываются без выхода из папки (В12) и с лимитом распакованного размера (zip-бомба). У картинок есть лимит пикселей.
+  - Архивы распаковываются без выхода из папки (В12) и с лимитом распакованного размера (zip-бомба). У картинок есть лимит пикселей. Шрифты WOFF и WOFF2 — тоже сжатые: файл в 500 байт разжимается в 300 МБ.
   - ffmpeg читает только локальный файл; ImageMagick обновлён.
-- **Как проверить:** агент: Pillow с `Image.MAX_IMAGE_PIXELS = None` (защита от «бомб» выключена), `sharp` с `limitInputPixels: false`; `ffmpeg -i <файл пользователя>` без `-protocol_whitelist`, плейлисты `.m3u8` и списки `concat` от пользователя; имя файла в HTML или в `Content-Disposition` без экранирования.
-- **Как исправить:** SVG запретить, конвертировать в PNG или чистить DOMPurify с профилем `svg`; считать размер при распаковке и прерывать сверх лимита; `ffmpeg -protocol_whitelist file,pipe`; имя файла даёт сервер (Ф3).
-- **Источник:** ACS: testing-for-xxe-injection-vulnerabilities, performing-directory-traversal-testing, testing-for-xss-vulnerabilities.
+- **Как проверить:** агент: Pillow с `Image.MAX_IMAGE_PIXELS = None` (защита от «бомб» выключена), `sharp` с `limitInputPixels: false`; `ffmpeg -i <файл пользователя>` без `-protocol_whitelist`, плейлисты `.m3u8` и списки `concat` от пользователя; `TTFont(` из `fontTools` на чужом шрифте (WOFF2 он разжимает целиком и только потом сверяет размер); имя файла в HTML или в `Content-Disposition` без экранирования.
+- **Как исправить:** SVG запретить, конвертировать в PNG или чистить DOMPurify с профилем `svg`; считать размер при распаковке и прерывать сверх лимита (размеру в заголовке файла не верить); шрифты — в отдельном процессе с пределом памяти и времени или с пределом на сам поток: `brotli.Decompressor().process(data, output_buffer_limit=…)`, brotli 1.2+; `ffmpeg -protocol_whitelist file,pipe`; имя файла даёт сервер (Ф3).
+- **Источник:** ACS: testing-for-xxe-injection-vulnerabilities, performing-directory-traversal-testing, testing-for-xss-vulnerabilities; Р (шрифты: замер 15.12.2026, 300 МБ нулей в brotli — 481 байт).

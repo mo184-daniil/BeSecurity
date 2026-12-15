@@ -90,7 +90,7 @@ class ItemsTest(unittest.TestCase):
         self.assertEqual(code, 0, f"нет в файлах групп: {missing}")
 
     def test_counts_in_texts_match_checklist(self):
-        """Числа «243 пункта» и «48 частых дыр» в текстах совпадают с чек-листом: добавил пункт — поправь тексты."""
+        """Числа «245 пунктов» и «48 частых дыр» в текстах совпадают с чек-листом: добавил пункт — поправь тексты."""
         _, out = run("ids", "all")
         total = len(re.findall(r"[А-ЯЁ]{1,3}\d+", re.sub(r"(?m)^.*?\): ", "", out)))
         fast = len(re.findall(r"^\| [А-ЯЁ]{1,3}\d+ \|", text(os.path.join(CHECK, "fast.md")), re.M))

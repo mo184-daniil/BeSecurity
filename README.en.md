@@ -4,14 +4,14 @@
 
 A security check of **your own** website, SaaS or Telegram bot with an AI agent: first recon and an attack on yourself, then a plan, then fixes for known issues and a re-check of every fixed item.
 
-For people who build services with AI and don't consider themselves programmers. Works in Claude Code, Codex and Cursor. The kit itself — skills, checklists, report templates — is written in Russian. Facts, versions and star counts are as of 2 December 2026; the payments part is as of 14 December 2026.
+For people who build services with AI and don't consider themselves programmers. Works in Claude Code, Codex and Cursor. The kit itself — skills, checklists, report templates — is written in Russian. Facts, versions and star counts are as of 2 December 2026; the payments part is as of 15 December 2026.
 
 ## How it works
 
 | Stage | What happens | Who does it | What you get |
 |---|---|---|---|
 | 0. Scripts | Keys in files and git history, exposed `.env`, `.git`, backups, headers, CSP, CORS, keys in page code — free, no AI tokens | `scripts/` | a report section |
-| 1. Audit | All the code, read-only: **quick** — the 48 most common holes, the report lists only what was found, misses some; **full** — a 243-item checklist | auditor agent | `.besecurity/report-<date>.md` (a second audit on the same day — `report-<date>-2.md`) |
+| 1. Audit | All the code, read-only: **quick** — the 48 most common holes, the report lists only what was found, misses some; **full** — a 245-item checklist | auditor agent | `.besecurity/report-<date>.md` (a second audit on the same day — `report-<date>-2.md`) |
 | 2. Attack | Optional: 12 manual attacks and AI pentesters — **only on your staging** (a copy of the site with test data) and with an authorization file | pentester agent | a report addendum |
 | 3. Plan | What to fix first, what the agent does, what you do yourself | main skill | `.besecurity/plan.md` |
 | 4. Fix | Only after your «ок» ("ok"), item by item | fixer agent | code changes + marks in the plan |
@@ -69,7 +69,7 @@ Open the AI in your project folder and say:
 |---|---|
 | `/besecurity` (in the plugin — `/besecurity:besecurity`) or "check my project's security before launch" | The whole pipeline: stages 0–3 and a stop before any changes |
 | "ok" or "ok 1, 3, 5" | Fixes the approved plan rows, then re-checks |
-| "quick security check" | The pipeline with a quick audit: 48 common holes instead of 243 items, fewer tokens, but misses some |
+| "quick security check" | The pipeline with a quick audit: 48 common holes instead of 245 items, fewer tokens, but misses some |
 | "continue the security check" | Picks up where it stopped, using `.besecurity/state.md` |
 | "check my payments" or `/besecurity-payments` (in the plugin — `/besecurity:besecurity-payments`) | Money only: can someone get the product for free, get one payment credited twice, or take a refund and keep the product. YooKassa, CloudPayments, Robokassa, T-Bank, Stripe, Paddle, Telegram Stars, crypto |
 | "check for keys in git" | Stage 0 only |
