@@ -1,21 +1,21 @@
-# 21. Если есть мобильное приложение (МОБ1–МОБ3)
+# 21. If you have a mobile app (МОБ1–МОБ3)
 
-> Необязательная группа: n/a, если мобильного приложения нет. Мобильное приложение — такой же клиент, как сайт: всё, что попало в сборку, достаётся из APK или IPA за минуты. Поэтому сервер проверяет всё сам (П, В), а секретов в сборке нет (К4). Актуально на 04.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> Optional group: n/a if there is no mobile app. A mobile app is a client just like a website: everything that got into the build can be pulled out of the APK or IPA in minutes. So the server checks everything itself (П, В), and there are no secrets in the build (К4). Current as of 04.12.2026. Contents — [INDEX.md](INDEX.md).
 
-### МОБ1 · Токены в защищённом хранилище, секретов нет в сборке · высоко
-- **Должно быть:** токен входа хранится в Keychain (iOS) или Keystore (Android), а не в `AsyncStorage`, `SharedPreferences` или файле. В сборке нет секретных ключей: всё из `EXPO_PUBLIC_*`, `app.json`, `google-services.json` и `Info.plist` читается из файла приложения.
-- **Как проверить:** агент: где хранится токен (`AsyncStorage.setItem`, `SharedPreferences`, `expo-secure-store`, `react-native-keychain`); поиск секретных префиксов (К4) в мобильном коде и конфигах.
-- **Как исправить:** `expo-secure-store` или `react-native-keychain`; секретные вызовы — через свой сервер. Ключи Firebase и карт в сборке — публичные, но в консоли провайдера ограничены по пакету и подписи приложения.
-- **Источник:** ACS: exploiting-insecure-data-storage-in-mobile, testing-mobile-api-authentication.
+### МОБ1 · Tokens in secure storage, no secrets in the build · высоко
+- **Must be:** the sign-in token is stored in Keychain (iOS) or Keystore (Android), not in `AsyncStorage`, `SharedPreferences` or a file. The build has no secret keys: everything from `EXPO_PUBLIC_*`, `app.json`, `google-services.json` and `Info.plist` can be read from the app file.
+- **How to check:** agent: where the token is stored (`AsyncStorage.setItem`, `SharedPreferences`, `expo-secure-store`, `react-native-keychain`); search for secret prefixes (К4) in the mobile code and configs.
+- **How to fix:** `expo-secure-store` or `react-native-keychain`; secret calls — through your own server. Firebase and maps keys in the build are public, but in the provider's console they are restricted to the app's package and signature.
+- **Source:** ACS: exploiting-insecure-data-storage-in-mobile, testing-mobile-api-authentication.
 
-### МОБ2 · Ссылки в приложение (deep links) проверяют параметры · средне
-- **Должно быть:** ссылку вида `myapp://reset?token=…` может перехватить другое приложение на телефоне, а вызвать с любыми параметрами — любой сайт. Для входа и сброса пароля — подтверждённые ссылки на своём домене: App Links (Android) и Universal Links (iOS). Параметры ссылки проверяются как ввод (В2) и без подтверждения пользователя ничего не делают (как ТГ13).
-- **Как проверить:** агент: схемы и обработчики ссылок (`intent-filter`, `Linking.addEventListener`, маршруты `expo-router`) и что делается по параметрам; не открывает ли WebView адрес из ссылки. Человек: открываются `https://<домен>/.well-known/assetlinks.json` и `https://<домен>/.well-known/apple-app-site-association`.
-- **Как исправить:** перевести вход и сброс на App Links / Universal Links (`android:autoVerify="true"`); в обработчике — проверка параметров на сервере; WebView открывает только свои адреса.
-- **Источник:** ACS: exploiting-deeplink-vulnerabilities, testing-android-intents-for-vulnerabilities; https://developer.android.com/training/app-links, https://developer.apple.com/documentation/xcode/supporting-universal-links-in-your-app
+### МОБ2 · Links into the app (deep links) validate their parameters · средне
+- **Must be:** a link like `myapp://reset?token=…` can be intercepted by another app on the phone, and any website can call it with any parameters. For sign-in and password reset — verified links on your own domain: App Links (Android) and Universal Links (iOS). Link parameters are validated like input (В2) and do nothing without the user's confirmation (as ТГ13).
+- **How to check:** agent: link schemes and handlers (`intent-filter`, `Linking.addEventListener`, `expo-router` routes) and what is done based on the parameters; whether a WebView opens a URL from the link. Person: `https://<домен>/.well-known/assetlinks.json` and `https://<домен>/.well-known/apple-app-site-association` open.
+- **How to fix:** move sign-in and reset to App Links / Universal Links (`android:autoVerify="true"`); in the handler — check the parameters on the server; the WebView opens only your own URLs.
+- **Source:** ACS: exploiting-deeplink-vulnerabilities, testing-android-intents-for-vulnerabilities; https://developer.android.com/training/app-links, https://developer.apple.com/documentation/xcode/supporting-universal-links-in-your-app
 
-### МОБ3 · Перед релизом — разбор сборки в MobSF · низко
-- **Должно быть:** перед первым релизом и крупными обновлениями APK или IPA прогнан через MobSF: ключи в сборке, лишние разрешения, включённая отладка, незашифрованный трафик.
-- **Как проверить:** человек: есть отчёт MobSF по последней сборке.
-- **Как исправить:** ставит человек: `docker run -it --rm -p 8000:8000 opensecurity/mobile-security-framework-mobsf:latest`, открыть `http://localhost:8000` и загрузить свою сборку. Всё с пометкой high разобрать, ложные срабатывания отметить.
-- **Источник:** ACS: performing-android-app-static-analysis-with-mobsf, conducting-mobile-app-penetration-test; https://github.com/MobSF/Mobile-Security-Framework-MobSF
+### МОБ3 · Before a release — analyse the build in MobSF · низко
+- **Must be:** before the first release and before major updates, the APK or IPA is run through MobSF: keys in the build, unnecessary permissions, debugging turned on, unencrypted traffic.
+- **How to check:** person: there is a MobSF report for the latest build.
+- **How to fix:** the person installs it: `docker run -it --rm -p 8000:8000 opensecurity/mobile-security-framework-mobsf:latest`, open `http://localhost:8000` and upload your build. Go through everything marked high, mark false positives.
+- **Source:** ACS: performing-android-app-static-analysis-with-mobsf, conducting-mobile-app-penetration-test; https://github.com/MobSF/Mobile-Security-Framework-MobSF
