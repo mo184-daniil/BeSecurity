@@ -31,13 +31,13 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.join(KIT, "knowledge", "checklist")
 HEAD = re.compile(r"^### (\S+) · ")
 LABEL = re.compile(r"^- \*\*([^*]+?)[.:]?\*\*")
-LIMIT = 28000  # терминал агента обрезает вывод длиннее ~30 000 знаков
+LIMIT = 28000  # the agent terminal truncates output longer than ~30 000 characters
 # Labels in Russian and in English: the checklist is being translated, both forms must work.
 FIX = ("Как исправить", "How to fix")
 CHECK_LABEL = ("Как проверить", "How to check")
 SOURCE = ("Источник", "Source")
 DROP_ALWAYS = FIX + SOURCE
-DROP_IN_AUDIT = DROP_ALWAYS + ("Должно быть", "Must be")  # требование — в заголовке, проверка — в «Как проверить»
+DROP_IN_AUDIT = DROP_ALWAYS + ("Должно быть", "Must be")  # the requirement is in the heading, the check is in «Как проверить»
 
 
 def merged(head: str) -> bool:
@@ -125,7 +125,7 @@ def cmd_audit(args: list[str]) -> int:
         if g not in files:
             continue
         pre, items = split(files[g])
-        print(pre.split("\n", 1)[0])  # заголовок группы
+        print(pre.split("\n", 1)[0])  # group heading
         rest = pre.split("\n", 1)[1].strip() if "\n" in pre else ""
         rest = "\n".join(l for l in rest.splitlines() if not l.startswith(tuple("> " + s for s in SOURCE)))
         if rest:
