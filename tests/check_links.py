@@ -19,7 +19,7 @@ from urllib.parse import unquote
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 # "[file.md](file.md), раздел 2.5" / "разделы 1 и 13" / "разделы 5, 6, 14"
 SECREF = re.compile(r"\]\(([^)\s]+\.md)\)\s*,\s*(?:раздел(?:ы)?|sections?)\s+([\d.]+(?:\s*(?:,|и|and|–)\s*[\d.]+)*)")
-# "[file.md](file.md), «Название»" / "[file.md](file.md) и заполни раздел «Название»" (в той же фразе)
+# "[file.md](file.md), «Название»" / "[file.md](file.md) и заполни раздел «Название»" (in the same phrase)
 NAMEREF = re.compile(r"\]\(([^)\s#]+\.md)\)\)?(?:,\s*|[^\[\].;\n]{0,40}?\b(?:раздел[аеуы]?|sections?)\s+)«([^»]+)»")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$", re.M)
 
@@ -83,7 +83,7 @@ def find_problems(root: str) -> tuple[list[tuple[str, str]], list[tuple[str, str
         for m in SECREF.finditer(text):
             target = os.path.normpath(os.path.join(dp, m.group(1)))
             if not os.path.exists(target):
-                continue  # уже в списке битых ссылок
+                continue  # already in the list of broken links
             heads = read(target)
             for n in re.findall(r"[\d.]+", m.group(2)):
                 n = n.rstrip(".")
