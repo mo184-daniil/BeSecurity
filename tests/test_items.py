@@ -34,14 +34,14 @@ class ItemsTest(unittest.TestCase):
         code, out = run("audit", "03")
         self.assertEqual(code, 0)
         self.assertIn("### П1 · ", out)
-        [self.assertNotIn(f, out) for f in forms("Должно быть")]  # требование — в заголовке
+        [self.assertNotIn(f, out) for f in forms("Должно быть")]  # the requirement is in the heading
         self.assertTrue(any(f in out for f in forms("Как проверить")))
         [self.assertNotIn(f, out) for f in forms("Как исправить")]
         [self.assertNotIn(f, out) for f in forms("Источник")]
-        # пункт только для staging не печатается целиком, а перечисляется в конце группы
+        # a staging-only item is not printed in full but listed at the end of the group
         self.assertNotIn("### П9 · ", out)
         self.assertRegex(out, r"Без чтения кода.*П9 \(staging\)")
-        self.assertNotIn("П14", out)  # слит в Л1 — не пункт
+        self.assertNotIn("П14", out)  # merged into Л1 - not an item
 
     def test_audit_is_much_shorter_than_files(self):
         code, out = run("audit", "all")
@@ -53,7 +53,7 @@ class ItemsTest(unittest.TestCase):
         code, out = run("audit", "06")
         self.assertEqual(code, 0)
         i2 = out.split("### И2 · ", 1)[1].split("\n### ", 1)[0]
-        self.assertTrue(any(f in i2 for f in forms("Должно быть")))  # «Как проверить» у И2 — только staging
+        self.assertTrue(any(f in i2 for f in forms("Должно быть")))  # «Как проверить» of И2 is staging only
 
     def test_ids_lists_groups_by_who_checks(self):
         code, out = run("ids", "14", "19")
@@ -61,14 +61,14 @@ class ItemsTest(unittest.TestCase):
         self.assertEqual(len(out.strip().splitlines()), 2)
         self.assertIn("человек — ВЛ1, ВЛ2, ВЛ3, ВЛ4, ВЛ5", out)
         code, out = run("ids", "all")
-        self.assertNotIn("Д7", out)  # слит в Д1
+        self.assertNotIn("Д7", out)  # merged into Д1
         self.assertEqual(run("ids", "99")[0], 2)
 
     def test_fix_keeps_only_fix(self):
         code, out = run("fix", "П2", "Б1")
         self.assertEqual(code, 0)
         self.assertEqual(sum(out.count(f) for f in forms("Как исправить")), 2)
-        [self.assertNotIn(f, out) for f in forms("Как проверить")]  # плану нужна только правка
+        [self.assertNotIn(f, out) for f in forms("Как проверить")]  # the plan needs only a fix
         [self.assertNotIn(f, out) for f in forms("Должно быть")]
         [self.assertNotIn(f, out) for f in forms("Источник")]
 
@@ -113,7 +113,7 @@ class ItemsTest(unittest.TestCase):
             body = text(os.path.join(ROOT, *name.split("/")))
             for n in allowed:
                 self.assertRegex(body, rf"(?<!\d){n}(?!\d)", f"{name}: нет числа {n}")
-            # «23 пункта» об оплате — не счёт чек-листа: проверяем только числа больше 30
+            # «23 пункта» about payment is not a checklist count: we check only numbers above 30
             wrong = {int(m) for m in num.findall(body)} - set(allowed)
             self.assertEqual({n for n in wrong if n > 30}, set(), f"{name}: старое число пунктов")
 
