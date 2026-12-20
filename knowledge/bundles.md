@@ -1,34 +1,34 @@
-# Чужие связки агентов безопасности: что внутри и что брать
+# Other people's security agent bundles: what is inside and what to take
 
-> Агенты безопасности на GitHub есть — внутри больших связок на десятки и сотни агентов (wshobson/agents, agency-agents, VoltAgent, Claude-BugHunter и другие). В сыром виде большинство — общие слова без шагов и проверки, а некоторые учат агента писать выдуманные цифры в отчёте. **Агенты и скиллы BeSecurity уже собраны из лучших частей этих связок** (откуда что — [THIRD_PARTY.md](../THIRD_PARTY.md)) и сверены с чек-листом. Обычно ставить ничего больше не нужно.
-> Актуально на 02.12.2026. Как поставить сам BeSecurity — [README.md](../README.md).
+> Security agents exist on GitHub — inside big bundles of tens and hundreds of agents (wshobson/agents, agency-agents, VoltAgent, Claude-BugHunter and others). In raw form most of them are general words without steps and without checking, and some teach the agent to write made-up numbers in the report. **BeSecurity's agents and skills are already assembled from the best parts of these bundles** (where each came from — [THIRD_PARTY.md](../THIRD_PARTY.md)) and checked against the checklist. Usually nothing more needs to be installed.
+> Current as of 02.12.2026. How to install BeSecurity itself — [README.md](../README.md).
 
-## Перед установкой чужой связки прочитай её файлы (Д9)
+## Before installing someone else's bundle, read its files (Д9)
 
-Агент или скилл с доступом к терминалу может сделать на твоём компьютере всё, что можешь ты. В феврале 2026 Snyk проверил 3 984 скилла (ClawHub и skills.sh): у 13,4% критичные проблемы, у 36,8% хотя бы одна, 76 оказались вредоносными ([ToxicSkills](https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/)).
+An agent or a skill with terminal access can do on your computer everything you can. In February 2026 Snyk checked 3 984 skills (ClawHub and skills.sh): 13,4% have critical problems, 36,8% at least one, 76 turned out to be malicious ([ToxicSkills](https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/)).
 
-- Не ставь связку на 100+ агентов целиком. Возьми один-два нужных файла и прочитай их.
-- Не запускай `curl … | bash` вслепую: скачай файл, прочитай, потом решай.
-- Ищи в файле: поле `tools` (если его нет, агент получает все инструменты), команды отправки данных наружу, установку пакетов, «игнорируй предыдущие инструкции».
-- Чужие скиллы можно прогнать сканером [NVIDIA/SkillSpector](https://github.com/NVIDIA/SkillSpector) (Apache-2.0): `pip install skillspector`, запуск — по README.
+- Do not install a bundle of 100+ agents whole. Take one or two files you need and read them.
+- Do not run `curl … | bash` blindly: download the file, read it, then decide.
+- Look in the file for: the `tools` field (if it is missing, the agent gets all tools), commands that send data outside, package installation, "ignore previous instructions".
+- Other people's skills can be run through the scanner [NVIDIA/SkillSpector](https://github.com/NVIDIA/SkillSpector) (Apache-2.0): `pip install skillspector`, run — per its README.
 
-## Лучшее в чужих связках
+## The best of other people's bundles
 
-Оценка — 1–5 по шести признакам: конкретные шаги, проверка результата, свежесть советов, нет выдуманных цифр, минимум прав, нет опасных команд.
+The score is 1–5 on six signs: concrete steps, checking of the result, fresh advice, no made-up numbers, minimum rights, no dangerous commands.
 
-| Связка → файл | Оценка | Установка | Что делать |
+| Bundle → file | Score | Install | What to do |
 |---|---|---|---|
-| [Cloudflare security-audit](https://github.com/cloudflare/security-audit-skill) → `skills/security-audit` | 5 | `npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit` (без `--skill` CLI спросит интерактивно) | Второй аудит после этапа 1. Долго и дорого по токенам |
-| [agency-agents](https://github.com/msitarzewski/agency-agents) → `security/security-ai-generated-code-auditor.md` | 4 | скопировать один файл в `.claude/agents/` | Уже внутри нашего `security-auditor` и скилла `besecurity-audit` |
-| [Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) → `commands/scope.md`, `validate.md`, `skills/hunt-nextjs` | 4 | `/plugin marketplace add elementalsouls/Claude-BugHunter` | Идеи уже внутри скилла `besecurity-attack`. Целиком — только на своём staging и по файлу разрешения ([law.md](law.md)) |
-| [pentest-ai-agents](https://github.com/0xSteph/pentest-ai-agents) → `agents/_scope-guard.md` | 4 | `/plugin marketplace add 0xSteph/pentest-ai-agents` | Уже внутри скилла `besecurity-attack` |
-| [claude-security-skills](https://github.com/GoldenWing-360/claude-security-skills) → `vps-hardening` | 4 | скопировать папку скилла | Идеи уже внутри скилла `besecurity-server`; репозиторий маленький |
+| [Cloudflare security-audit](https://github.com/cloudflare/security-audit-skill) → `skills/security-audit` | 5 | `npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit` (without `--skill` the CLI asks interactively) | A second audit after stage 1. Long and expensive in tokens |
+| [agency-agents](https://github.com/msitarzewski/agency-agents) → `security/security-ai-generated-code-auditor.md` | 4 | copy one file into `.claude/agents/` | Already inside our `security-auditor` and the skill `besecurity-audit` |
+| [Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) → `commands/scope.md`, `validate.md`, `skills/hunt-nextjs` | 4 | `/plugin marketplace add elementalsouls/Claude-BugHunter` | The ideas are already inside the skill `besecurity-attack`. Whole — only on your own staging and under the permission file ([law.md](law.md)) |
+| [pentest-ai-agents](https://github.com/0xSteph/pentest-ai-agents) → `agents/_scope-guard.md` | 4 | `/plugin marketplace add 0xSteph/pentest-ai-agents` | Already inside the skill `besecurity-attack` |
+| [claude-security-skills](https://github.com/GoldenWing-360/claude-security-skills) → `vps-hardening` | 4 | copy the skill folder | The ideas are already inside the skill `besecurity-server`; the repository is small |
 
-## Что не брать и почему
+## What not to take and why
 
-| Связка | Что внутри | Почему не брать в сыром виде |
+| Bundle | What is inside | Why not to take it raw |
 |---|---|---|
-| [wshobson/agents](https://github.com/wshobson/agents) | `security-auditor`, плагин `security-scanning` | Короткие общие промпты, результат не проверяют |
-| [VoltAgent](https://github.com/VoltAgent/awesome-claude-code-subagents) | `security-auditor`, `security-engineer`, `penetration-tester` | В шаблонах отчёта — готовые цифры («95% reduction in critical vulnerabilities», «Compliance score: 87%… reducing risk exposure by 75%»). Агент будет их повторять |
-| lst97, rshah515, 0xfurai, davepoon, ruflo, SuperClaude | `security-auditor` | Списки тем без шагов; у части аудитор с правом менять код |
-| [trailofbits/skills](https://github.com/trailofbits/skills) | `insecure-defaults` и др. | Хорошие, но CC-BY-SA-4.0: пользоваться можно, переносить текст в свой набор без той же лицензии нельзя. Ставь как плагин ([tools.md](tools.md)) |
+| [wshobson/agents](https://github.com/wshobson/agents) | `security-auditor`, plugin `security-scanning` | Short general prompts, the result is not checked |
+| [VoltAgent](https://github.com/VoltAgent/awesome-claude-code-subagents) | `security-auditor`, `security-engineer`, `penetration-tester` | The report templates have ready numbers («95% reduction in critical vulnerabilities», «Compliance score: 87%… reducing risk exposure by 75%»). The agent will repeat them |
+| lst97, rshah515, 0xfurai, davepoon, ruflo, SuperClaude | `security-auditor` | Lists of topics without steps; in some the auditor has the right to change code |
+| [trailofbits/skills](https://github.com/trailofbits/skills) | `insecure-defaults` and others | Good, but CC-BY-SA-4.0: you may use it, but you may not move the text into your own set without the same license. Install as a plugin ([tools.md](tools.md)) |
