@@ -36,7 +36,7 @@
 ### С6 · Fail2Ban с правилом sshd · средне
 - **Должно быть:** Fail2Ban работает, твой IP в `ignoreip`.
 - **Как проверить:** `sudo fail2ban-client status sshd`. SSH идёт и через sslh или stunnel без прозрачного режима — для этого пути Fail2Ban не работает (все входы видны с `::1` или `127.0.0.1`): пиши «✓ для прямого порта, путь через sslh защищает только вход по ключу (С3)».
-- **Как исправить:** [server.md](../server.md), раздел 4 (на Debian 12 — `backend = systemd`; при sslh — «Если SSH приходит через sslh»: localhost из `ignoreip` не убирать). По желанию — правила для сайта по журналу nginx (фильтры `nginx-botsearch`, `nginx-http-auth`, `nginx-limit-req` есть в пакете). Сайт за Cloudflare — бан по журналу nginx не включать, пока не настроен настоящий IP посетителя ([server.md](../server.md), «Не делай»).
+- **Как исправить:** [server.md](../server.md), раздел 4 (на Debian 12 — `backend = systemd`; при sslh — «Если SSH приходит через sslh»: localhost из `ignoreip` не убирать). По желанию — правила для сайта по журналу nginx (фильтры `nginx-botsearch`, `nginx-http-auth`, `nginx-limit-req` есть в пакете). Сайт за Cloudflare — бан по журналу nginx не включать, пока не настроен настоящий IP посетителя ([server.md](../server.md), «Do not»).
 - **Источник:** DeMh8MwM2c_; ACS: detecting-port-scanning-with-fail2ban.
 
 ### С7 · CrowdSec с баунсером фаервола · средне
@@ -63,7 +63,7 @@ Endlessh-ловушка даёт мало пользы и реальный ри�
 ### С11 · Раз в месяц аудит Lynis · низко
 - **Должно быть:** раз в месяц смотришь Warnings и Hardening index.
 - **Как проверить:** `sudo lynis audit system`.
-- **Как исправить:** чинить предупреждения; советы — выборочно, по плану и «делай». Сетевые настройки ядра (sysctl), которые советует Lynis, — по [server.md](../server.md), раздел 7. Совет `net.ipv4.ip_forward=0` на сервере с Docker или Tailscale не применять: сайт ляжет ([server.md](../server.md), «Не делай»).
+- **Как исправить:** чинить предупреждения; советы — выборочно, по плану и «делай». Сетевые настройки ядра (sysctl), которые советует Lynis, — по [server.md](../server.md), раздел 7. Совет `net.ipv4.ip_forward=0` на сервере с Docker или Tailscale не применять: сайт ляжет ([server.md](../server.md), «Do not»).
 - **Источник:** Р; ACS: hardening-linux-endpoint-with-cis-benchmark.
 
 ### С12 · Сервер не взломан уже сейчас · высоко

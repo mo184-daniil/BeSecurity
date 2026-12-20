@@ -23,7 +23,7 @@
 ### Н4 · Демон Docker настроен безопасно · высоко
 - **Должно быть:** Docker API не слушает сеть: порты 2375 и 2376 — это root на сервере. У журналов контейнеров есть лимит, иначе они растут, пока не забьют диск. Включены `live-restore` и `no-new-privileges`.
 - **Как проверить:** человек на сервере — `sudo ss -tlnp | grep -E ':2375|:2376'` → пусто; `cat /etc/docker/daemon.json`; `sudo du -sh /var/lib/docker/containers`.
-- **Как исправить:** [server.md](../server.md), раздел 13 — файл целиком, с копией и проверкой JSON, ночью: перезапуск Docker перезапускает все контейнеры. Не дописывать файл через `tee -a` ([server.md](../server.md), «Не делай»). Управлять Docker со своего компьютера — через `docker context` по SSH, а не открытым портом.
+- **Как исправить:** [server.md](../server.md), раздел 13 — файл целиком, с копией и проверкой JSON, ночью: перезапуск Docker перезапускает все контейнеры. Не дописывать файл через `tee -a` ([server.md](../server.md), «Do not»). Управлять Docker со своего компьютера — через `docker context` по SSH, а не открытым портом.
 - **Источник:** ACS: hardening-docker-daemon-configuration, performing-docker-bench-security-assessment; https://docs.docker.com/reference/cli/dockerd/
 
 ### Н5 · В образе нет секретов · критично
