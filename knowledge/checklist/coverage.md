@@ -1,90 +1,90 @@
-# Покрытие рилсов: ничего не потеряно
+# Reel coverage: nothing lost
 
-> Какой пункт чек-листа закрывает каждый совет из исходных рилсов. Ссылки на рилсы — в [SOURCES.md](../../SOURCES.md), оглавление пунктов — [INDEX.md](INDEX.md). Номера обновлены на 02.12.2026: бывший П14 теперь часть Л1, Д7 — часть Д1, М3 — часть Б1, С8 убран из чек-листа (Endlessh остался «по желанию» в [server.md](../server.md)).
+> Which checklist item covers each tip from the original reels. Links to the reels are in [SOURCES.md](../../SOURCES.md), the table of contents of the items is [INDEX.md](INDEX.md). Numbers updated on 02.12.2026: the former П14 is now part of Л1, Д7 is part of Д1, М3 is part of Б1, С8 was removed from the checklist (Endlessh stayed «optional» in [server.md](../server.md)).
 
-## 12 атак (Dga1zquI8H3)
+## 12 attacks (Dga1zquI8H3)
 
-| № | Атака | Пункты |
+| № | Attack | Items |
 |---|---|---|
-| 1 | `/admin` или `' OR 1=1` в поле логина | В1, П6 |
-| 2 | Поменять ID в адресе и увидеть чужое | П2, П3 |
-| 3 | Найти ключи API в коде страницы | К4 |
-| 4 | Поменять цену в коде страницы, заказать «−1 штуку» | О1, О2 |
-| 5 | Подделать страницу оплаты | О3, О4 |
-| 6 | Применить промокод 100 раз подряд | О6 |
-| 7 | Сделать себя админом при регистрации (`role: admin`) | П5, Б3 |
-| 8 | Сказать ИИ-помощнику «игнорируй инструкции» | И1, И2 |
-| 9 | Скрипт в имени пользователя (XSS — внедрение чужого скрипта в страницу) | В3, З3 |
-| 10 | Вместо фото загрузить файл с промпт-инъекцией | И3, Ф1 |
-| 11 | Поискать `/.env` и `/.git` | А1, А2, А4 |
-| 12 | Отправить запрос прямо в базу (Supabase, Firebase) | Б1, Б2, Б5 |
+| 1 | `/admin` or `' OR 1=1` in the login field | В1, П6 |
+| 2 | Change the ID in the URL and see someone else's data | П2, П3 |
+| 3 | Find API keys in the page code | К4 |
+| 4 | Change the price in the page code, order «−1 item» | О1, О2 |
+| 5 | Fake the payment page | О3, О4 |
+| 6 | Apply a promo code 100 times in a row | О6 |
+| 7 | Make yourself an admin at sign-up (`role: admin`) | П5, Б3 |
+| 8 | Tell the AI assistant «игнорируй инструкции» | И1, И2 |
+| 9 | A script in the user name (XSS — injecting someone else's script into the page) | В3, З3 |
+| 10 | Upload a file with a prompt injection instead of a photo | И3, Ф1 |
+| 11 | Look for `/.env` and `/.git` | А1, А2, А4 |
+| 12 | Send a request straight to the database (Supabase, Firebase) | Б1, Б2, Б5 |
 
-## 27 проверок (DfWhApnRzYh + повтор Df4CPo4sQCc)
+## 27 checks (DfWhApnRzYh + repeat Df4CPo4sQCc)
 
-Полный список автор держит в Telegram. Здесь 27 пунктов, озвученных в двух роликах: 23 из первого и 4 новых из повтора (помечены *).
+The author keeps the full list in Telegram. Here are the 27 items named in two videos: 23 from the first and 4 new ones from the repeat (marked *).
 
-| № | Проверка | Пункты | № | Проверка | Пункты |
+| № | Check | Items | № | Check | Items |
 |---|---|---|---|---|---|
-| 1 | Нормальная авторизация | П1, П2 | 15 | Защищённые куки сессий | З4, П11 |
-| 2 | Ключи вне кода, на сервере | К1, К4 | 16 | Защита от CSRF | З5 |
-| 3 | Закрытая база | Б1, Б2 | 17 | Временные ссылки сброса пароля * | П13 |
-| 4 | HTTPS | З1 | 18 | Тип и размер загрузок | Ф1, Ф2 |
-| 5 | Пароли только хешем | П7 | 19 | Цены и оплата на сервере | О1–О4 |
-| 6 | Проверка форм на сервере | В2 | 20 | Отладка выключена в бою | В5 |
-| 7 | Защита от XSS | В3, З3 | 21 | Уязвимые зависимости | Д1, Д2 |
-| 8 | Журнал подозрительных входов * | Л1 (бывший П14) | 22 | Лишние зависимости * | Д3 |
-| 9 | Закрытая админка | П6 | 23 | Служебные файлы наружу * | А1–А3, А5, А6 |
-| 10 | Параметризованные запросы | В1 | 24 | Утёкшие ключи в истории git | К2 |
-| 11 | Переменные окружения | К5 | 25 | Отозвать и заменить утёкшее | К3 |
-| 12 | Лимиты запросов | Л1, Л2 | 26 | Протестировать каждое исправление | Т2 |
-| 13 | CORS | З6 | 27 | Отчёт: что нашёл и что исправил | Т1 |
-| 14 | Заголовки безопасности | З2, З3 | | | |
+| 1 | Proper authorization | П1, П2 | 15 | Secure session cookies | З4, П11 |
+| 2 | Keys outside the code, on the server | К1, К4 | 16 | CSRF protection | З5 |
+| 3 | A closed database | Б1, Б2 | 17 | Expiring password reset links * | П13 |
+| 4 | HTTPS | З1 | 18 | Upload type and size | Ф1, Ф2 |
+| 5 | Passwords only as a hash | П7 | 19 | Prices and payment on the server | О1–О4 |
+| 6 | Form validation on the server | В2 | 20 | Debug off in production | В5 |
+| 7 | XSS protection | В3, З3 | 21 | Vulnerable dependencies | Д1, Д2 |
+| 8 | A log of suspicious logins * | Л1 (former П14) | 22 | Unneeded dependencies * | Д3 |
+| 9 | A closed admin panel | П6 | 23 | Service files exposed * | А1–А3, А5, А6 |
+| 10 | Parameterized queries | В1 | 24 | Leaked keys in the git history | К2 |
+| 11 | Environment variables | К5 | 25 | Revoke and replace what leaked | К3 |
+| 12 | Request limits | Л1, Л2 | 26 | Test every fix | Т2 |
+| 13 | CORS | З6 | 27 | Report: what was found and what was fixed | Т1 |
+| 14 | Security headers | З2, З3 | | | |
 
-## 20 дыр (DcOvfg-qmzj)
+## 20 holes (DcOvfg-qmzj)
 
-| № | Дыра | Пункты | № | Дыра | Пункты |
+| № | Hole | Items | № | Hole | Items |
 |---|---|---|---|---|---|
-| 1 | `.env` и секреты в git, в том числе в истории | К1, К2 | 11 | Админка без входа | П6 |
-| 2 | Настоящие ключи во фронтенде | К4 | 12 | CORS `*` | З6 |
-| 3 | Выключен RLS, доступ к чужим строкам | Б1, Б2 | 13 | Нет подтверждения почты | П9 |
-| 4 | Права проверяются только на фронтенде | П1, П4 | 14 | Предсказуемые ID без проверки владельца | П2 |
-| 5 | Нет лимита частоты | Л1, Л2 | 15 | Сохраняется всё тело запроса | П5, Б3 |
-| 6 | SQL склейкой строк | В1 | 16 | Вебхуки без подписи | О4 |
-| 7 | Нет проверки ввода на сервере | В2 | 17 | Стектрейсы наружу | В5 |
-| 8 | Сырой HTML от пользователя | В3 | 18 | Зависимости не обновляются | Д1 |
-| 9 | Пароли открытым текстом | П7 | 19 | Нет проверки стойкости пароля и по утечкам | П8 |
-| 10 | Токены в `localStorage` | П12 | 20 | Загрузки без проверок | Ф1–Ф3 |
+| 1 | `.env` and secrets in git, including the history | К1, К2 | 11 | Admin panel without login | П6 |
+| 2 | Real keys in the frontend | К4 | 12 | CORS `*` | З6 |
+| 3 | RLS turned off, access to other people's rows | Б1, Б2 | 13 | No email confirmation | П9 |
+| 4 | Permissions checked only in the frontend | П1, П4 | 14 | Predictable IDs without an owner check | П2 |
+| 5 | No rate limit | Л1, Л2 | 15 | The whole request body is saved | П5, Б3 |
+| 6 | SQL built by string concatenation | В1 | 16 | Webhooks without a signature | О4 |
+| 7 | No input validation on the server | В2 | 17 | Stack traces exposed | В5 |
+| 8 | Raw HTML from the user | В3 | 18 | Dependencies are not updated | Д1 |
+| 9 | Passwords in plain text | П7 | 19 | No password strength check and no leak check | П8 |
+| 10 | Tokens in `localStorage` | П12 | 20 | Uploads without checks | Ф1–Ф3 |
 
-## 9 вопросов (Dbbe7ZGx78w)
+## 9 questions (Dbbe7ZGx78w)
 
-| № | Вопрос | Пункты |
+| № | Question | Items |
 |---|---|---|
-| 1 | HTTPS принудительно | З1 |
-| 2 | Пароли хешем | П7 |
-| 3 | Защита от ботов на регистрации | П10 |
-| 4 | Сессии истекают | П11 |
-| 5 | Защита от CSRF | З5 |
-| 6 | Ключ к базе временный, а не мастер | Б6 |
-| 7 | В журналах нет паролей и номеров карт | К10 |
-| 8 | Оповещения по биллингу | К9 |
-| 9 | Автоматические бэкапы | М1 |
+| 1 | HTTPS enforced | З1 |
+| 2 | Passwords as a hash | П7 |
+| 3 | Bot protection at sign-up | П10 |
+| 4 | Sessions expire | П11 |
+| 5 | CSRF protection | З5 |
+| 6 | The database key is temporary, not the master one | Б6 |
+| 7 | No passwords or card numbers in the logs | К10 |
+| 8 | Billing alerts | К9 |
+| 9 | Automatic backups | М1 |
 
-## Остальные рилсы
+## Other reels
 
-| Рилс | О чём | Пункты |
+| Reel | About | Items |
 |---|---|---|
-| DeMh8MwM2c_ | SSH ломают боты: Fail2Ban, CrowdSec, Endlessh и промпт «не закрыть себе доступ» | С1–С7, С9, [server.md](../server.md) |
-| DeuKBlMImL7 | `/.env`, `/.git` и архив базы в корне сайта | А1, А2, А3 |
-| DfkVuuEzHFV | Боты ищут `/.env` и `/.git`, отсечь точка-файлы в nginx | А1, А2, А4 |
-| DfCSD2ODGu9 | `/api/users` без проверки; навык Cloudflare, «один прогон ловит половину» | П2, П3, Т1, [tools.md](../tools.md) |
-| DfMtHt2IwmC | Strix — открытый ИИ-пентестер | Т5, [tools.md](../tools.md) |
+| DeMh8MwM2c_ | Bots break into SSH: Fail2Ban, CrowdSec, Endlessh and the prompt «don't lock yourself out» | С1–С7, С9, [server.md](../server.md) |
+| DeuKBlMImL7 | `/.env`, `/.git` and a database archive in the site root | А1, А2, А3 |
+| DfkVuuEzHFV | Bots look for `/.env` and `/.git`, block dot files in nginx | А1, А2, А4 |
+| DfCSD2ODGu9 | `/api/users` without a check; a Cloudflare skill, «one run catches half» | П2, П3, Т1, [tools.md](../tools.md) |
+| DfMtHt2IwmC | Strix — an open-source AI pentester | Т5, [tools.md](../tools.md) |
 | Df_4ZSjhgI8 | Claude-BugHunter + Burp MCP | Т5, Д9, [tools.md](../tools.md) |
-| DgCDVyAKtuc | Shannon — ИИ-пентестер с подтверждёнными дырами | Т5, [tools.md](../tools.md) |
-| Dge1Ojds9qQ | Учебные проекты: ханипот, HTTP против HTTPS в Wireshark, свой генератор кодов 2FA | М5 и П6 (2FA через приложение, не SMS), З1 (HTTPS), С1 (видно ботов без ловушки). Ханипот и свой генератор в чек-лист не взяты: это учебные упражнения, ловушка на сервере — риск занять порт (см. С8) |
-| DZmTu7Kgr0W | Репозиторий mukul975/Anthropic-Cybersecurity-Skills: 818 навыков по безопасности для ИИ-агентов (Apache-2.0, с Anthropic не связан) | Идеи пересказаны своими словами и сверены с документацией (метка `ACS:` в источниках): Б9, К13–К16, П16–П28, О8–О10, В6–В15, Ф4, А9–А11, З8–З10, Д10–Д18, С12–С17, И8–И18, М8–М20, ТГ13–ТГ16, группы 16–21 (ДП, ЗЛ, ЛВ, ВЛ, Н, МОБ), [incident.md](../incident.md), 10 новых шагов `check_site.py`. Сам набор в Claude не ставим: 818 описаний навыков спорят со скиллами BeSecurity за выбор модели, и Claude может взять чужой навык вместо нашего |
-| DgFlIFHiJab | Ключ ИИ в GitHub, персональные данные в ChatGPT, нет уведомления РКН | К2, К4, К9, И5, И7, М6 (юридическая часть — репозиторий BeRKN) |
-| Df4CPo4sQCc | Повтор 27 проверок, плюс 4 новых пункта | П13, Л1 (бывший П14), Д3, А1–А3, Л2 |
+| DgCDVyAKtuc | Shannon — an AI pentester with confirmed holes | Т5, [tools.md](../tools.md) |
+| Dge1Ojds9qQ | Practice projects: a honeypot, HTTP vs HTTPS in Wireshark, your own 2FA code generator | М5 and П6 (2FA via an app, not SMS), З1 (HTTPS), С1 (bots are visible without a trap). The honeypot and the own generator were not taken into the checklist: these are practice exercises, and a trap on the server risks taking up a port (see С8) |
+| DZmTu7Kgr0W | The mukul975/Anthropic-Cybersecurity-Skills repository: 818 security skills for AI agents (Apache-2.0, not affiliated with Anthropic) | The ideas are retold in our own words and checked against the documentation (the `ACS:` label in the sources): Б9, К13–К16, П16–П28, О8–О10, В6–В15, Ф4, А9–А11, З8–З10, Д10–Д18, С12–С17, И8–И18, М8–М20, ТГ13–ТГ16, groups 16–21 (ДП, ЗЛ, ЛВ, ВЛ, Н, МОБ), [incident.md](../incident.md), 10 new `check_site.py` steps. We do not install the kit itself into Claude: 818 skill descriptions compete with the BeSecurity skills for the model's choice, and Claude may pick someone else's skill instead of ours |
+| DgFlIFHiJab | An AI key in GitHub, personal data in ChatGPT, no notification to РКН | К2, К4, К9, И5, И7, М6 (the legal part — the BeRKN repository) |
+| Df4CPo4sQCc | A repeat of the 27 checks, plus 4 new items | П13, Л1 (former П14), Д3, А1–А3, Л2 |
 
-## Чего в рилсах не было
+## What the reels did not have
 
-Пункты с меткой **Р** (собственное исследование) и группа [ТГ1–ТГ12](15-telegram.md) добавлены сверх рилсов — по документации платформ и бюллетеням безопасности. Источники — в самих пунктах и в [SOURCES.md](../../SOURCES.md).
+Items labelled **Р** (our own research) and the group [ТГ1–ТГ12](15-telegram.md) were added beyond the reels — from platform documentation and security bulletins. The sources are in the items themselves and in [SOURCES.md](../../SOURCES.md).
