@@ -50,10 +50,10 @@ def write_fixture(tg: TempGit) -> set[str]:
         for j, line in enumerate(files[name]):
             out.append(line)
             expected.add(f"{name}:{len(out)}")
-            out.append(decoys[(i * 5 + j) % len(decoys)])  # обманка сразу за ключом
+            out.append(decoys[(i * 5 + j) % len(decoys)])  # a decoy right after the key
         tg.write(name, "\n".join(out) + "\n")
     tg.write("src/decoys.py", "\n".join(decoys) + "\n")
-    # Двоичный файл (есть нулевой байт) — не читается, даже если в нём ключ.
+    # A binary file (has a null byte) is not read, even if it contains a key.
     tg.write("assets/blob.bin", b"\x00\x01\x02" + key_of("GitHub classic").encode() + b"\x00")
     return expected
 
@@ -78,7 +78,7 @@ class SecretsInFiles(unittest.TestCase):
         with TempGit() as tg:
             tg.init()
             expected = write_fixture(tg)
-            # .env в .gitignore — не находка; .env.example — пример, не находка.
+            # .env in .gitignore is not a finding; .env.example is an example, not a finding.
             tg.write(".gitignore", ".env\n")
             tg.write(".env", "STRIPE_KEY=" + key_of("Stripe") + "\n")
             tg.write(".env.example", "STRIPE_SECRET_KEY=\nOPENAI_API_KEY=your-key-here\n")
@@ -104,7 +104,7 @@ class SecretsInFiles(unittest.TestCase):
                     self.assertEqual(p.returncode, 0, f"{line}\n{p.stdout}")
 
     def test_output_is_masked(self):
-        # Найденное печатается как тип и первые 4 символа — сам ключ в вывод не попадает.
+        # What is found is printed as a type and the first 4 characters - the key itself does not get into the output.
         with TempGit() as tg:
             keys = [k for _, k in fake_keys()]
             tg.write("all.txt", "\n".join(f'v = "{k}"' for k in keys) + "\n")
@@ -196,8 +196,8 @@ class SecretsInHistory(unittest.TestCase):
         self.tg.git("rm", "-q", "config.py")
         self.tg.git("commit", "-q", "--no-verify", "-m", "remove config")
         files = self.tg.secrets()
-        self.assertEqual(files.returncode, 0, files.stdout)  # в файлах ключа уже нет…
-        self.assert_found(self.history(), key, "config.py")  # …а в истории остался
+        self.assertEqual(files.returncode, 0, files.stdout)  # the files no longer contain the key...
+        self.assert_found(self.history(), key, "config.py")  # ...but it stayed in the history
 
     def test_key_only_in_other_branch(self):
         key = self.keys["npm"]
@@ -218,7 +218,7 @@ class SecretsInHistory(unittest.TestCase):
         self.assert_found(self.history(), key, "tagged.py")
 
     def test_key_in_stash_without_git_add(self):
-        # Обычный `git stash`: правка не в индексе — она есть только в журнале stash.
+        # A plain `git stash`: the change is not in the index - it exists only in the stash log.
         key = self.keys["Groq"]
         self.tg.write("app.py", f'print("hello")\nvalue = "{key}"\n')
         self.tg.git("stash", "-q")
@@ -232,16 +232,16 @@ class SecretsInHistory(unittest.TestCase):
         self.tg.git("stash", "-q")
         p = self.history()
         self.assert_found(p, key, "app.py")
-        self.assertEqual(p.stdout.count(key[:4] + "…"), 1, p.stdout)  # один ключ — одна строка, без повтора
+        self.assertEqual(p.stdout.count(key[:4] + "…"), 1, p.stdout)  # one key - one line, no repeat
 
     def test_key_in_older_stash_and_untracked_stash(self):
         old, new_file = self.keys["Perplexity"], self.keys["Google API"]
         self.tg.write("app.py", f'print("hello")\nvalue = "{old}"\n')
-        self.tg.git("stash", "-q")  # станет stash@{2}
+        self.tg.git("stash", "-q")  # becomes stash@{2}
         self.tg.write("draft.py", f'value = "{new_file}"\n')
-        self.tg.git("stash", "-q", "-u")  # новый файл — в третьем родителе stash
+        self.tg.git("stash", "-q", "-u")  # a new file is in the third parent of the stash
         self.tg.write("app.py", "print('hello again')\n")
-        self.tg.git("stash", "-q")  # сверху ещё один, без ключей
+        self.tg.git("stash", "-q")  # one more on top, without keys
         p = self.history()
         self.assert_found(p, old, "stash@{2} app.py")
         self.assert_found(p, new_file, "draft.py")
@@ -292,7 +292,7 @@ class PreCommitHook(unittest.TestCase):
         self.tg.git("add", "ok.py")
         ok = self.tg.git("commit", "-q", "-m", "ok", check=False)
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
-        self.assertIn("existing-hook-ran", ok.stdout + ok.stderr)  # старый хук тоже работает
+        self.assertIn("existing-hook-ran", ok.stdout + ok.stderr)  # the old hook works too
         self.tg.write("leak.py", f'value = "{key_of("OpenAI", seed=11)}"\n')
         self.tg.git("add", "leak.py")
         bad = self.tg.git("commit", "-q", "-m", "leak", check=False)
@@ -328,7 +328,7 @@ class NoWholeKeysInTests(unittest.TestCase):
                     yield os.path.join(dp, f)
 
     def test_patterns_of_check_secrets_do_not_match(self):
-        # Шаблоны по префиксу берём из самого check_secrets.mjs и переводим в синтаксис Python.
+        # Prefix patterns are taken from check_secrets.mjs itself and converted to Python syntax.
         with open(CHECK_SECRETS, encoding="utf-8") as f:
             src = f.read()
         block = src.split("const PATTERNS = [", 1)[1].split("\n];", 1)[0]
