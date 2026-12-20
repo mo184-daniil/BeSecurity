@@ -1,120 +1,120 @@
-# 13. Бэкапы, мониторинг, реакция (М1–М20)
+# 13. Backups, monitoring, response (М1–М20)
 
-> Нужна всегда. По коду почти не видна: агент ставит «?» и пишет, что открыть человеку. Порядок действий при взломе — [incident.md](../incident.md). Актуально на 04.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> Always needed. Barely visible in code: the agent marks «?» and writes what the person should open. The order of actions after a hack — [incident.md](../incident.md). Current as of 04.12.2026. Contents — [INDEX.md](INDEX.md).
 
-### М1 · Автобэкапы базы, восстановление проверено · высоко
-- **Должно быть:** автоматические бэкапы включены, восстановление проверено хотя бы раз.
-- **Как проверить:** Supabase → Database → Backups или панель хостинга.
-- **Как исправить:** включить бэкапы; восстановить копию в отдельный проект и убедиться, что данные на месте.
-- **Источник:** 9·9, Р.
+### М1 · Automatic database backups, restore tested · высоко
+- **Must be:** automatic backups are on, restore has been tested at least once.
+- **How to check:** Supabase → Database → Backups or the hosting panel.
+- **How to fix:** turn on backups; restore a copy into a separate project and make sure the data is there.
+- **Source:** 9·9, Р.
 
-### М2 · Оповещения об ошибках и всплесках 401, 403, 429 · средне
-- **Должно быть:** ты узнаёшь о всплеске ошибок и отказов раньше пользователей.
-- **Как проверить:** Sentry или журналы хостинга — есть правило оповещения.
-- **Как исправить:** подключить сбор ошибок и оповещение на почту или в Telegram.
-- **Источник:** Р.
+### М2 · Alerts on errors and spikes of 401, 403, 429 · средне
+- **Must be:** you learn about a spike of errors and denials before your users do.
+- **How to check:** Sentry or hosting logs — there is an alert rule.
+- **How to fix:** connect error collection and alerts to email or Telegram.
+- **Source:** Р.
 
-### М3 · — слит в Б1
-Письма Supabase о таблицах без RLS теперь часть Б1.
+### М3 · — merged into Б1
+Supabase emails about tables without RLS are now part of Б1.
 
-### М4 · В первую неделю нет ботов среди регистраций · средне
-- **Должно быть:** нет пачек аккаунтов по одному шаблону почты за минуты.
-- **Как проверить:** человек: таблица пользователей.
-- **Как исправить:** капча (П10), лимиты (Л1), удалить ботов.
-- **Источник:** Р.
+### М4 · No bots among sign-ups in the first week · средне
+- **Must be:** no batches of accounts with the same email pattern within minutes.
+- **How to check:** the person: the users table.
+- **How to fix:** captcha (П10), limits (Л1), delete the bots.
+- **Source:** Р.
 
-### М5 · Доступы людей под контролем · высоко
-- **Должно быть:** известно, у кого доступ к GitHub, хостингу, базе, платёжке, регистратору домена, почте; везде двухфакторная защита через приложение-аутентификатор (коды TOTP) или физический ключ / passkey, а не SMS. Главные аккаунты записаны списком: регистратор, DNS (например, Cloudflare), хостинг, GitHub, почта для восстановления, менеджер паролей, облако, npm и Docker Hub (если публикуешь), твой Telegram, если есть бот (ТГ14). У каждого включена 2FA и сохранены коды восстановления. Регистратор и почта — главные ключи: кто их получил, тот перехватит всё остальное (ДП6, ВЛ5).
-- **Как проверить:** раз в месяц — список людей в каждом кабинете и чем у каждого включён второй фактор.
-- **Как исправить:** убрать лишних, включить 2FA через приложение или ключ. SMS — только запасным способом, если кабинет другого не даёт: номер можно перевыпустить на чужую сим-карту или перенести к другому оператору, и коды уйдут мошеннику. NIST относит SMS и звонки к «ограниченным» способам второго фактора.
-- **Источник:** Р, Dge1Ojds9qQ; NIST SP 800-63B-4, разд. 3.1.3.3: https://pages.nist.gov/800-63-4/sp800-63b.html; ACS: performing-service-account-audit.
+### М5 · People's access is under control · высоко
+- **Must be:** it is known who has access to GitHub, hosting, the database, the payment provider, the domain registrar, email; everywhere two-factor protection via an authenticator app (TOTP codes) or a physical key / passkey, not SMS. The main accounts are written down as a list: registrar, DNS (for example, Cloudflare), hosting, GitHub, recovery email, password manager, cloud, npm and Docker Hub (if you publish), your Telegram if you have a bot (ТГ14). Each has 2FA on and recovery codes saved. The registrar and email are the master keys: whoever gets them will take over everything else (ДП6, ВЛ5).
+- **How to check:** once a month — the list of people in each dashboard and which second factor each of them has on.
+- **How to fix:** remove extra people, turn on 2FA via an app or a key. SMS — only as a backup method, if the dashboard offers nothing else: the number can be reissued to someone else's SIM card or ported to another carrier, and the codes will go to a scammer. NIST classifies SMS and calls as "restricted" second-factor methods.
+- **Source:** Р, Dge1Ojds9qQ; NIST SP 800-63B-4, section 3.1.3.3: https://pages.nist.gov/800-63-4/sp800-63b.html; ACS: performing-service-account-audit.
 
-### М6 · Есть план на утечку · высоко
-- **Должно быть:** одна страница с порядком: перевыпустить ключи, закрыть дыру, сообщить регулятору, если затронуты персональные данные, — по закону своей страны и страны пользователей. В ЕС (GDPR, ст. 33) — надзорному органу в течение 72 часов; в России — в РКН: первичное уведомление в течение 24 часов, результаты расследования — в течение 72 часов (ч. 3.1 ст. 21 152-ФЗ). Это не юридическая консультация, сверь в репозитории BeRKN.
-- **Как проверить:** страница существует и все, кто отвечает за сервис, знают, где она.
-- **Как исправить:** написать страницу по шагам выше. Готовый порядок действий на любой инцидент, включая взлом своего VPS, — [incident.md](../incident.md): скопируй его себе вне продукта и допиши свои контакты.
-- **Источник:** Р.
+### М6 · There is a plan for a leak · высоко
+- **Must be:** one page with the order: reissue the keys, close the hole, notify the regulator if personal data is affected — under the law of your country and your users' countries. In the EU (GDPR, Art. 33) — the supervisory authority within 72 hours; in Russia — РКН: initial notification within 24 hours, results of the investigation within 72 hours (ч. 3.1 ст. 21 152-ФЗ). This is not legal advice, check it against the BeRKN repository.
+- **How to check:** the page exists and everyone responsible for the service knows where it is.
+- **How to fix:** write the page following the steps above. A ready order of actions for any incident, including a hack of your own VPS — [incident.md](../incident.md): copy it somewhere outside the product and add your contacts.
+- **Source:** Р.
 
-### М7 · Бюллетени безопасности стека · средне
-- **Должно быть:** раз в месяц прочитаны бюллетени своего стека (Vercel, Supabase, Next.js, Telegram Bot API — что используешь).
-- **Как проверить:** —
-- **Как исправить:** подписаться на рассылки и GitHub Advisories своих пакетов (Watch → Security alerts).
-- **Источник:** Р.
+### М7 · Security bulletins for your stack · средне
+- **Must be:** once a month the bulletins of your stack are read (Vercel, Supabase, Next.js, Telegram Bot API — whatever you use).
+- **How to check:** —
+- **How to fix:** subscribe to the mailing lists and to GitHub Advisories of your packages (Watch → Security alerts).
+- **Source:** Р.
 
-### М8 · Приложение пишет журнал событий безопасности · высоко
-- **Должно быть:** отдельная запись на каждое важное событие: вход удачный и неудачный, выход, запрос и завершение сброса пароля, смена почты или пароля, 2FA включена или выключена, ручная смена роли, тарифа или баланса, действия в админке, создание и удаление API-ключа, выгрузка данных, вебхук оплаты принят или отклонён, отказ 403 на чужой объект. Поля: время UTC, `user_id`, IP, браузер, действие, результат, id объекта. Без паролей, токенов и ключей (К10). Записи только добавляются и хранятся от 90 дней.
-- **Как проверить:** агент: ищет `audit`, `audit_log`, `security_event`, `logEvent` и места, где происходят события из списка (он — в «Должно быть»: `items.py show М8`). Журнал запросов (`morgan`, журналы хостинга) не считается; таблица `auth.audit_log_entries` в Supabase покрывает только вход, не админку и не оплату.
-- **Как исправить:** таблица `audit_log`: вставляет только сервер, читает только админ, UPDATE и DELETE запрещены (в Supabase — политиками RLS); одна функция `logEvent(action, userId, meta)` и её вызов в каждом месте из списка.
-- **Источник:** ACS: detecting-anomalous-authentication-patterns, hunting-credential-stuffing-attacks, detecting-api-enumeration-attacks, implementing-log-integrity-with-blockchain; Р.
+### М8 · The app writes a security event log · высоко
+- **Must be:** a separate record for each important event: successful and failed login, logout, password reset request and completion, change of email or password, 2FA turned on or off, manual change of role, plan or balance, actions in the admin panel, creation and deletion of an API key, data export, payment webhook accepted or rejected, a 403 denial on someone else's object. Fields: UTC time, `user_id`, IP, browser, action, result, object id. No passwords, tokens or keys (К10). Records are only appended and kept for at least 90 days.
+- **How to check:** the agent: looks for `audit`, `audit_log`, `security_event`, `logEvent` and the places where the events from the list happen (the list is in «Must be»: `items.py show М8`). A request log (`morgan`, hosting logs) does not count; the `auth.audit_log_entries` table in Supabase covers only login, not the admin panel and not payments.
+- **How to fix:** an `audit_log` table: only the server inserts, only the admin reads, UPDATE and DELETE are forbidden (in Supabase — with RLS policies); one function `logEvent(action, userId, meta)` and a call to it in every place from the list.
+- **Source:** ACS: detecting-anomalous-authentication-patterns, hunting-credential-stuffing-attacks, detecting-api-enumeration-attacks, implementing-log-integrity-with-blockchain; Р.
 
-### М9 · Тревожные события приходят тебе сразу · высоко
-- **Должно быть:** сообщение в Telegram или на почту, когда: вход в админку с новой страны или устройства; появился новый админ или сменилась роль; сработала приманка ([18-decoys.md](18-decoys.md)); вебхук оплаты пришёл с неверной подписью; всплеск неудачных входов, регистраций или отказов 403 от одного пользователя (М12); расход ИИ за час выше порога (И16); бэкап не сделан (М17); бот не отвечает или его вебхук сменился (ТГ15). Без потока мелочей: если тревог больше нескольких в день, их перестают читать. Ошибка клиента (кривой запрос, битый файл, ответ 400–422) владельца не будит: она идёт в журнал, а сигнал — только на всплеск. Исключение — отказы вебхука оплаты: о них сигнал нужен всегда (О19).
-- **Как проверить:** человек: какие события из списка (`items.py show М9`) присылают сообщение. Агент: есть ли вызов оповещения рядом с записями М8. Отдельно открой общий обработчик ошибок (`exception_handler(Exception)`, `app.use((err, …`, `onError`) и обёртки фоновых задач: сигнал владельцу на **любое** исключение, в том числе на ошибку клиента (`ValueError`, битый файл, плохая ссылка), — ✗: один человек с кривыми файлами утопит настоящие тревоги. И наоборот: сбой фоновой задачи не дошёл ни до журнала, ни до сигнала — тоже ✗.
-- **Как исправить:** функция `notifyOwner(text)` — через отдельного служебного бота (не того, которым пользуются клиенты) или письмом; вызывать из `logEvent` для событий списка; повторы одного события за 10 минут склеивать в одно сообщение. Для ошибок клиента — свой класс исключений: журнал без сигнала.
-- **Источник:** ACS: implementing-alert-fatigue-reduction, detecting-anomalous-authentication-patterns, implementing-security-monitoring-with-datadog; Р.
+### М9 · Alarming events reach you right away · высоко
+- **Must be:** a message in Telegram or by email when: a login to the admin panel from a new country or device; a new admin appeared or a role changed; a decoy fired ([18-decoys.md](18-decoys.md)); a payment webhook came with a wrong signature; a spike of failed logins, sign-ups or 403 denials from one user (М12); AI spend per hour is above the threshold (И16); a backup was not made (М17); the bot does not respond or its webhook changed (ТГ15). No stream of trivia: if there are more than a few alerts a day, people stop reading them. A client error (a malformed request, a broken file, a 400–422 response) does not wake the owner: it goes to the log, and a signal goes only on a spike. Exception — payment webhook rejections: a signal is always needed for them (О19).
+- **How to check:** the person: which events from the list (`items.py show М9`) send a message. The agent: is there an alert call next to the М8 records. Separately open the global error handler (`exception_handler(Exception)`, `app.use((err, …`, `onError`) and the background job wrappers: a signal to the owner on **any** exception, including a client error (`ValueError`, a broken file, a bad link), — ✗: one person with broken files will drown the real alarms. And the other way round: a background job failure reached neither the log nor the signal — also ✗.
+- **How to fix:** a function `notifyOwner(text)` — via a separate service bot (not the one clients use) or by email; call it from `logEvent` for the events in the list; merge repeats of one event within 10 minutes into one message. For client errors — a separate exception class: a log entry without a signal.
+- **Source:** ACS: implementing-alert-fatigue-reduction, detecting-anomalous-authentication-patterns, implementing-security-monitoring-with-datadog; Р.
 
-### М10 · Внешний мониторинг: сайт жив, диск и процессор под присмотром · средне
-- **Должно быть:** доступность проверяется снаружи, а не с того же сервера. На своём VPS — сигнал, когда диск заполнен больше чем на 85% (переполненный диск роняет базу и останавливает журналы) и когда процессор долго загружен на 100% (частый признак майнера после взлома). Срок сертификата — З9, срок домена — ДП6.
-- **Как проверить:** человек: есть ли внешний монитор и куда он шлёт сигнал. На VPS: `df -h`, `journalctl --disk-usage`.
-- **Как исправить:** UptimeRobot (бесплатно — 50 мониторов, проверка раз в 5 минут), Better Stack или Uptime Kuma на другой машине; сигналы о процессоре и диске — в панели хостинга; на VPS — `SystemMaxUse=500M` в `/etc/systemd/journald.conf` и лимит размера журналов Docker (Н4).
-- **Источник:** ACS: performing-ssl-certificate-lifecycle-management, implementing-attack-surface-management, detecting-cryptomining-in-cloud; https://uptimerobot.com/pricing/
+### М10 · External monitoring: the site is alive, disk and CPU are watched · средне
+- **Must be:** availability is checked from outside, not from the same server. On your own VPS — a signal when the disk is more than 85% full (a full disk crashes the database and stops the logs) and when the CPU stays at 100% for a long time (a frequent sign of a miner after a hack). Certificate expiry — З9, domain expiry — ДП6.
+- **How to check:** the person: is there an external monitor and where it sends the signal. On the VPS: `df -h`, `journalctl --disk-usage`.
+- **How to fix:** UptimeRobot (free — 50 monitors, a check every 5 minutes), Better Stack or Uptime Kuma on another machine; CPU and disk signals — in the hosting panel; on the VPS — `SystemMaxUse=500M` in `/etc/systemd/journald.conf` and a size limit for Docker logs (Н4).
+- **Source:** ACS: performing-ssl-certificate-lifecycle-management, implementing-attack-surface-management, detecting-cryptomining-in-cloud; https://uptimerobot.com/pricing/
 
-### М11 · Журналы хранятся дольше, чем у хостинга · средне
-- **Должно быть:** журналы запросов и события М8 лежат вне сервера и хранятся хотя бы 30 дней. Хостинги хранят мало: Vercel — 1 час на Hobby и 1 день на Pro; Supabase (журналы API и базы) — 1 день на Free и 7 на Pro. О взломе часто узнают через недели — к этому времени следов уже нет.
-- **Как проверить:** человек: тариф и куда уходят журналы. Агент: есть ли отправка журналов наружу (drain, транспорт логгера).
-- **Как исправить:** Vercel — Drains (только Pro и Enterprise) в Better Stack, Axiom или Grafana Cloud; на Hobby — писать важные события в свою таблицу М8. Свой VPS — пересылка journald или rsyslog на другую машину или в тот же сервис.
-- **Источник:** ACS: implementing-syslog-centralization-with-rsyslog, implementing-log-integrity-with-blockchain; https://vercel.com/docs/logs/runtime, https://vercel.com/docs/drains, https://supabase.com/docs/guides/telemetry/logs
+### М11 · Logs are kept longer than the hosting keeps them · средне
+- **Must be:** request logs and М8 events are stored outside the server and kept for at least 30 days. Hostings keep little: Vercel — 1 hour on Hobby and 1 day on Pro; Supabase (API and database logs) — 1 day on Free and 7 on Pro. Hacks are often discovered weeks later — by then the traces are already gone.
+- **How to check:** the person: the hosting plan and where the logs go. The agent: is there log shipping outside (drain, logger transport).
+- **How to fix:** Vercel — Drains (only Pro and Enterprise) to Better Stack, Axiom or Grafana Cloud; on Hobby — write important events to your own М8 table. Your own VPS — forward journald or rsyslog to another machine or to the same service.
+- **Source:** ACS: implementing-syslog-centralization-with-rsyslog, implementing-log-integrity-with-blockchain; https://vercel.com/docs/logs/runtime, https://vercel.com/docs/drains, https://supabase.com/docs/guides/telemetry/logs
 
-### М12 · Перебор id, подбор паролей и массовое чтение видны · средне
-- **Должно быть:** приложение замечает: много неудачных входов в один аккаунт с разных IP (подбор по базам утёкших паролей); много отказов 403 или 404 по чужим id от одного пользователя (перебор); один пользователь за минуты читает сотни записей. Срабатывание — запись в М8 и сигнал (М9).
-- **Как проверить:** агент: есть ли такие счётчики. Staging: 30 запросов подряд к чужим id → сигнал пришёл.
-- **Как исправить:** счётчики в Redis или таблице за 10 минут: `fail:acct:<почта>`, `deny:user:<id>`, `read:user:<id>`; выше порога — сигнал и временная пауза (Л1, ЗЛ1).
-- **Источник:** ACS: detecting-api-enumeration-attacks, hunting-credential-stuffing-attacks, detecting-anomalous-authentication-patterns, performing-user-behavior-analytics.
+### М12 · Id enumeration, password guessing and mass reading are visible · средне
+- **Must be:** the app notices: many failed logins to one account from different IPs (guessing with leaked password databases); many 403 or 404 denials on other people's ids from one user (enumeration); one user reads hundreds of records within minutes. A trigger means a record in М8 and a signal (М9).
+- **How to check:** the agent: are there such counters. Staging: 30 requests in a row to other people's ids → the signal arrived.
+- **How to fix:** counters in Redis or a table over 10 minutes: `fail:acct:<почта>`, `deny:user:<id>`, `read:user:<id>`; above the threshold — a signal and a temporary pause (Л1, ЗЛ1).
+- **Source:** ACS: detecting-api-enumeration-attacks, hunting-credential-stuffing-attacks, detecting-anomalous-authentication-patterns, performing-user-behavior-analytics.
 
-### М13 · Узнаёшь об утечке своих почт и ключей · низко
-- **Должно быть:** рабочие почты подписаны на оповещения об утечках; раз в месяц — поиск своего домена и префиксов своих ключей в публичном коде.
-- **Как проверить:** человек.
-- **Как исправить:** Have I Been Pwned → Notify me для каждой своей почты; поиск по всему домену — в кабинете HIBP после подтверждения домена (условия — на сайте). `gh search code "<домен>"` и поиск на GitHub по имени проекта. Нашёл свой ключ — К3 и [incident.md](../incident.md).
-- **Источник:** ACS: performing-paste-site-monitoring-for-credentials, monitoring-darkweb-sources, detecting-aws-credential-exposure-with-trufflehog.
+### М13 · You find out about leaks of your emails and keys · низко
+- **Must be:** work emails are subscribed to leak alerts; once a month — a search for your domain and your key prefixes in public code.
+- **How to check:** the person.
+- **How to fix:** Have I Been Pwned → Notify me for each of your emails; a search across the whole domain — in the HIBP dashboard after domain verification (terms — on the site). `gh search code "<домен>"` and a GitHub search by the project name. Found your key — К3 and [incident.md](../incident.md).
+- **Source:** ACS: performing-paste-site-monitoring-for-credentials, monitoring-darkweb-sources, detecting-aws-credential-exposure-with-trufflehog.
 
-### М14 · Копия базы, файлов и конфигов лежит вне сервера и аккаунта хостинга · высоко
-- **Должно быть:** раз в сутки копия базы, загруженных файлов и конфигов (`/etc/nginx`, compose-файлы) уходит туда, куда не дотянуться ни с сервера, ни из аккаунта хостинга. Секреты — в менеджере паролей, не в копии. Снимков хостинга мало: они в том же аккаунте. У Supabase на Free автобэкапов нет, на Pro — 7 дней, и файлы из Storage в бэкап базы не входят.
-- **Как проверить:** человек и агент: где лежат копии и чем делаются (`crontab -l`, `systemctl list-timers`, GitHub Actions по расписанию); дата последней удачной копии.
-- **Как исправить:** по расписанию `pg_dump` или `supabase db dump` плюс выгрузка бакета → restic в хранилище другого провайдера (Backblaze B2, S3, Cloudflare R2). Правило 3-2-1: три копии, два носителя, одна вне площадки.
-- **Источник:** ACS: implementing-ransomware-backup-strategy, implementing-immutable-backup-with-restic, recovering-from-ransomware-attack; https://supabase.com/docs/guides/platform/backups
+### М14 · A copy of the database, files and configs is stored outside the server and the hosting account · высоко
+- **Must be:** once a day a copy of the database, uploaded files and configs (`/etc/nginx`, compose files) goes where neither the server nor the hosting account can reach. Secrets — in a password manager, not in the copy. Hosting snapshots are not enough: they are in the same account. Supabase has no automatic backups on Free, 7 days on Pro, and files from Storage are not included in the database backup.
+- **How to check:** the person and the agent: where the copies are and what makes them (`crontab -l`, `systemctl list-timers`, scheduled GitHub Actions); the date of the last successful copy.
+- **How to fix:** on a schedule `pg_dump` or `supabase db dump` plus a bucket export → restic to storage of another provider (Backblaze B2, S3, Cloudflare R2). The 3-2-1 rule: three copies, two media, one off-site.
+- **Source:** ACS: implementing-ransomware-backup-strategy, implementing-immutable-backup-with-restic, recovering-from-ransomware-attack; https://supabase.com/docs/guides/platform/backups
 
-### М15 · Бэкап нельзя удалить ключом, которым его пишут · высоко
-- **Должно быть:** взломщик или шифровальщик удаляет всё, до чего дотянется с сервера. Ключ, которым сервер пишет копии, удалять их не может.
-- **Как проверить:** человек: права ключа в панели хранилища — есть ли право удаления.
-- **Как исправить:** один из вариантов: ключ B2 или S3 без права удаления, а чистку старых копий делать с другого компьютера отдельным ключом; rest-server с `--append-only`; Object Lock в режиме compliance на 30+ дней (restic сроком блокировки не управляет — до включения проверь, как это сочетается с `forget --prune`).
-- **Источник:** ACS: implementing-immutable-backup-with-restic, implementing-ransomware-backup-strategy.
+### М15 · The backup cannot be deleted with the key that writes it · высоко
+- **Must be:** an intruder or ransomware deletes everything it can reach from the server. The key the server uses to write copies cannot delete them.
+- **How to check:** the person: the key's permissions in the storage panel — does it have the delete permission.
+- **How to fix:** one of the options: a B2 or S3 key without the delete permission, and old copies are cleaned up from another computer with a separate key; rest-server with `--append-only`; Object Lock in compliance mode for 30+ days (restic does not manage the lock period — before turning it on, check how it works together with `forget --prune`).
+- **Source:** ACS: implementing-immutable-backup-with-restic, implementing-ransomware-backup-strategy.
 
-### М16 · Копии зашифрованы, пароль хранится отдельно, есть точки за 1–3 месяца · высоко
-- **Должно быть:** копии шифруются до отправки; пароль от них — в менеджере паролей, а не только на сервере; хранится несколько точек: шифровальщика или тихую порчу данных замечают не сразу.
-- **Как проверить:** человек: где лежит пароль restic; `restic snapshots` — есть ли копия месячной давности.
-- **Как исправить:** restic шифрует сам; чистка — `restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune` с машины, у которой есть право удаления (М15). Потерять пароль restic — потерять бэкапы.
-- **Источник:** ACS: implementing-immutable-backup-with-restic, implementing-ransomware-backup-strategy.
+### М16 · Copies are encrypted, the password is stored separately, there are restore points from 1–3 months back · высоко
+- **Must be:** copies are encrypted before sending; their password is in a password manager, not only on the server; several restore points are kept: ransomware or silent data corruption is not noticed right away.
+- **How to check:** the person: where the restic password is; `restic snapshots` — is there a copy a month old.
+- **How to fix:** restic encrypts by itself; cleanup — `restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune` from a machine that has the delete permission (М15). Lose the restic password — lose the backups.
+- **Source:** ACS: implementing-immutable-backup-with-restic, implementing-ransomware-backup-strategy.
 
-### М17 · Несделанный бэкап виден, восстановление проверяется · средне
-- **Должно быть:** если копия не сделалась, приходит сигнал; раз в квартал копия восстановлена на отдельной машине и замерено, сколько это заняло.
-- **Как проверить:** человек: есть ли сервис-пульс; дата последней проверки восстановления.
-- **Как исправить:** после удачного бэкапа — `curl -fsS https://hc-ping.com/<uuid>` (healthchecks.io: бесплатно до 20 проверок; нет пинга — письмо). Раз в неделю `restic check`, раз в месяц `restic check --read-data-subset=10%`; дамп Postgres проверяется `pg_restore --list <файл>`. Раз в квартал — восстановить в пустой проект и открыть пару записей.
-- **Источник:** ACS: validating-backup-integrity-for-recovery, testing-ransomware-recovery-procedures; https://healthchecks.io/pricing/
+### М17 · A missed backup is visible, restore is tested · средне
+- **Must be:** if a copy was not made, a signal arrives; once a quarter a copy is restored on a separate machine and the time it took is measured.
+- **How to check:** the person: is there a heartbeat service; the date of the last restore test.
+- **How to fix:** after a successful backup — `curl -fsS https://hc-ping.com/<uuid>` (healthchecks.io: free up to 20 checks; no ping — an email). Once a week `restic check`, once a month `restic check --read-data-subset=10%`; a Postgres dump is checked with `pg_restore --list <файл>`. Once a quarter — restore into an empty project and open a couple of records.
+- **Source:** ACS: validating-backup-integrity-for-recovery, testing-ransomware-recovery-procedures; https://healthchecks.io/pricing/
 
-### М18 · Сервис можно поднять с нуля · средне
-- **Должно быть:** если хостинг или аккаунт пропал, сервис поднимается по записке: имена переменных окружения (без значений), выгрузка DNS-зоны, адреса вебхуков (оплата, бот), настройки @BotFather, расписания cron, где лежат бэкапы и как их расшифровать.
-- **Как проверить:** человек: записка есть и лежит вне хостинга (в менеджере паролей или у себя).
-- **Как исправить:** написать записку; копия репозитория у себя — `git clone --mirror`; раз в год пройти записку на пустом проекте.
-- **Источник:** ACS: recovering-from-ransomware-attack, testing-ransomware-recovery-procedures.
+### М18 · The service can be rebuilt from scratch · средне
+- **Must be:** if the hosting or the account is gone, the service is brought back up from a note: environment variable names (without values), DNS zone export, webhook addresses (payments, bot), @BotFather settings, cron schedules, where the backups are and how to decrypt them.
+- **How to check:** the person: the note exists and is stored outside the hosting (in a password manager or on your own machine).
+- **How to fix:** write the note; a copy of the repository on your own machine — `git clone --mirror`; once a year walk through the note on an empty project.
+- **Source:** ACS: recovering-from-ransomware-attack, testing-ransomware-recovery-procedures.
 
-### М19 · Есть рубильники на случай атаки · высоко
-- **Должно быть:** за минуту, без правки кода, можно закрыть регистрацию, выключить ИИ-функции, перевести сайт в режим обслуживания, откатить последний деплой и остановить бота.
-- **Как проверить:** агент: есть ли флаги (`SIGNUPS_ENABLED`, `AI_ENABLED`, `MAINTENANCE`) и где они читаются. Человек: знает, где откат.
-- **Как исправить:** флаги — в таблице настроек или Vercel Edge Config (переменные окружения на Vercel начинают действовать только после нового деплоя), проверка — в middleware и дорогих роутах; Vercel — Instant Rollback в Deployments; бот — `deleteWebhook` или остановка процесса; Cloudflare — режим Under Attack.
-- **Источник:** ACS: containing-active-breach, implementing-ddos-mitigation-with-cloudflare, building-incident-response-playbook.
+### М19 · There are kill switches in case of an attack · высоко
+- **Must be:** within a minute, without editing code, you can close sign-ups, turn off AI features, put the site into maintenance mode, roll back the last deploy and stop the bot.
+- **How to check:** the agent: are there flags (`SIGNUPS_ENABLED`, `AI_ENABLED`, `MAINTENANCE`) and where they are read. The person: knows where the rollback is.
+- **How to fix:** flags — in a settings table or Vercel Edge Config (environment variables on Vercel take effect only after a new deploy), the check — in middleware and expensive routes; Vercel — Instant Rollback in Deployments; bot — `deleteWebhook` or stopping the process; Cloudflare — Under Attack mode.
+- **Source:** ACS: containing-active-breach, implementing-ddos-mitigation-with-cloudflare, building-incident-response-playbook.
 
-### М20 · Учебная тревога раз в полгода · низко
-- **Должно быть:** раз в полгода ты проходишь один сценарий из [incident.md](../incident.md) «на бумаге» — например, «утёк ключ оплаты» или «зашифровали сервер» — и замечаешь, где застрял.
-- **Как проверить:** человек: дата последней тренировки и что поправлено по итогам.
-- **Как исправить:** 30 минут: выбрать сценарий, пройти шаги, убедиться, что доступы, коды восстановления и бэкапы на месте; поправить incident.md и записку М18.
-- **Источник:** ACS: performing-soc-tabletop-exercise, performing-ransomware-tabletop-exercise, conducting-post-incident-lessons-learned.
+### М20 · A fire drill every six months · низко
+- **Must be:** every six months you go through one scenario from [incident.md](../incident.md) "on paper" — for example, "a payment key leaked" or "the server was encrypted" — and notice where you got stuck.
+- **How to check:** the person: the date of the last drill and what was fixed after it.
+- **How to fix:** 30 minutes: pick a scenario, go through the steps, make sure the access, recovery codes and backups are in place; update incident.md and the М18 note.
+- **Source:** ACS: performing-soc-tabletop-exercise, performing-ransomware-tabletop-exercise, conducting-post-incident-lessons-learned.
