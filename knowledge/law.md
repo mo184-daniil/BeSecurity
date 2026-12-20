@@ -1,97 +1,97 @@
-# Закон и проверки безопасности: только своё
+# Law and security checks: only your own
 
-> Проверять можно только то, что принадлежит тебе, или то, на что владелец дал письменное разрешение. Это касается и «я просто посмотрел открытую базу».
-> **Не юридическая консультация.** Актуально на 03.12.2026. Юридический минимум для запуска сайта (персональные данные, оферта; для Рунета — РКН) — в отдельном репозитории BeRKN.
+> You may check only what belongs to you, or what the owner has allowed in writing. This also covers «I just looked at an open database».
+> **Not legal advice.** Current as of 03.12.2026. The legal minimum for launching a site (personal data, offer; for the Russian internet — РКН) is in the separate BeRKN repository.
 
-## 1. Главное правило
+## 1. The main rule
 
-- **Своё** — это свой репозиторий, свой домен и свой staging (копия сайта для проверок с одноразовыми данными). Если проект общий, на проверку нужно письменное «да» всех владельцев.
-- **Письменное разрешение даже себе.** Файл `SECURITY_TESTING_AUTHORIZATION.md` (шаблон — [templates/authorization.md](templates/authorization.md)) фиксирует, что, когда и как проверяется. Он держит агента в рамках и пригодится, если хостинг спросит, что это за атака.
-- **В твоём приложении есть чужие стороны:** хостинг, провайдер базы, платёжка, ИИ-API, почтовый сервис. Их правила действуют и тогда, когда ты проверяешь своё. Цель проверки — твой код, а не их инфраструктура.
-- **Данные реальных пользователей не выгружай** даже из своей базы ради доказательства. Это их персональные данные: их защищает закон о персональных данных — твоей страны и страны пользователей (GDPR в ЕС, 152-ФЗ в России и т. п.).
-- Оправдания «хотел помочь», «просто посмотрел» и «эндпоинт был открыт» защитой не являются.
+- **Your own** means your own repository, your own domain and your own staging (a copy of the site for checks, with disposable data). If the project is shared, you need a written «yes» from all owners for the check.
+- **A written permission, even to yourself.** The file `SECURITY_TESTING_AUTHORIZATION.md` (template — [templates/authorization.md](templates/authorization.md)) records what is checked, when and how. It keeps the agent within bounds and will help if the hosting asks what this attack is.
+- **Your app has third parties in it:** hosting, database provider, payment provider, AI API, mail service. Their rules apply even when you check your own thing. The target of the check is your code, not their infrastructure.
+- **Do not export real users' data** even from your own database as proof. It is their personal data: it is protected by the personal data law — of your country and your users' country (GDPR in the EU, 152-ФЗ in Russia, etc.).
+- The excuses «I wanted to help», «I just looked» and «the endpoint was open» are not a defense.
 
-## 2. Закон: правило одно почти везде
+## 2. The law: one rule almost everywhere
 
-Без разрешения владельца доступ к чужой системе — преступление почти в любой стране: в США — Computer Fraud and Abuse Act (CFAA), в Великобритании — Computer Misuse Act 1990, в ЕС — Директива 2013/40/EU и законы стран-членов, в России — статьи 272–274.1 УК РФ (ниже). Важно и где ты, и где сервер, и где пользователи: действует закон каждой из этих стран. Отсюда простое правило набора — проверяешь только своё, а активные проверки — только на своём localhost или staging по файлу разрешения.
+Access to someone else's system without the owner's permission is a crime in almost any country: in the USA — the Computer Fraud and Abuse Act (CFAA), in the UK — the Computer Misuse Act 1990, in the EU — Directive 2013/40/EU and the laws of member states, in Russia — articles 272–274.1 УК РФ (below). It matters where you are, where the server is and where the users are: the law of each of these countries applies. Hence the simple rule of the set — you check only your own, and active checks only on your own localhost or staging, under the permission file.
 
-### Россия и Рунет
+### Russia and the Russian internet
 
-Если ты, твой сервер или твои пользователи в России — вот что говорит УК РФ.
+If you, your server or your users are in Russia — here is what УК РФ says.
 
-| Статья | О чём | Что грозит | Как это касается тебя |
+| Article | What it is about | What you risk | How it concerns you |
 |---|---|---|---|
-| **272 УК РФ** | Неправомерный доступ к охраняемой информации, если он повлёк уничтожение, блокирование, изменение или **копирование** | ч. 1 — до 2 лет; ч. 2 (крупный ущерб, корысть) — до 4; ч. 3 — до 5; ч. 4 (тяжкие последствия) — до 7 лет лишения свободы | «Скачал пару строк из чужой открытой Supabase ради доказательства» — это то самое копирование |
-| **272.1 УК РФ** (421-ФЗ от 30.11.2024, в силе с 11.12.2024) | Незаконное использование, передача, сбор и хранение компьютерной информации с персональными данными | ч. 1 — до 4 лет; квалифицированные части — до 10 лет | Сохранил себе чужой дамп с персональными данными — риск по этой статье |
-| **273 УК РФ** | Создание, использование и распространение вредоносных программ, в том числе для обхода защиты | до 4 лет; ч. 2 — до 5; ч. 3 — до 7 | Сканер или эксплойт, направленный на чужую систему без разрешения, может попасть сюда (оценка, а не судебная практика) |
-| **274.1 УК РФ** | Атаки на критическую информационную инфраструктуру | строже остальных | Госсистемы, банки, связь, энергетику не трогать никогда |
+| **272 УК РФ** | Unlawful access to protected information, if it led to destruction, blocking, modification or **copying** | ч. 1 — up to 2 years; ч. 2 (large damage, gain) — up to 4; ч. 3 — up to 5; ч. 4 (grave consequences) — up to 7 years of imprisonment | «Downloaded a couple of rows from someone else's open Supabase as proof» — that is exactly the copying |
+| **272.1 УК РФ** (421-ФЗ of 30.11.2024, in force since 11.12.2024) | Unlawful use, transfer, collection and storage of computer information containing personal data | ч. 1 — up to 4 years; the qualified parts — up to 10 years | You saved someone else's dump with personal data — a risk under this article |
+| **273 УК РФ** | Creation, use and distribution of malware, including for bypassing protection | up to 4 years; ч. 2 — up to 5; ч. 3 — up to 7 | A scanner or exploit aimed at someone else's system without permission may fall here (an assessment, not court practice) |
+| **274.1 УК РФ** | Attacks on critical information infrastructure | stricter than the others | Never touch government systems, banks, telecoms, energy |
 
-**«Белых хакеров» не легализовали.** Госдума отклонила законопроект № 509708-8 08.07.2025. Причины: не учтены гостайна и КИИ, нужны поправки в УК, есть риск утечки данных об уязвимостях за рубеж. Внесён ли он повторно к 02.12.2026 — [не проверено].
+**«White hackers» have not been legalized.** The Госдума rejected bill № 509708-8 on 08.07.2025. Reasons: state secrets and КИИ are not taken into account, amendments to УК are needed, there is a risk of leaking vulnerability data abroad. Whether it was submitted again by 02.12.2026 — [не проверено].
 
-## 3. Правила хостингов (даже для своего приложения)
+## 3. Hosting rules (even for your own app)
 
-| Платформа | Можно ли проверять своё | Ограничения |
+| Platform | May you check your own | Restrictions |
 |---|---|---|
-| **Vercel** | Только тарифы **Pro и Enterprise**. **На Hobby нельзя** | Не целиться в инфраструктуру Vercel. Объёмные сканы — только Enterprise, с уведомлением менеджера. Лишние расходы на функции и трафик оплачиваешь ты. Правила от 30.07.2026 |
-| **Supabase** | Да, свой проект без согласования: Auth, Database, Edge Functions, Storage, Realtime | Без DoS (атаки «положить сервис»), флуда запросов и атак на чужие проекты. Дыру в самом Supabase — сообщить на security@supabase.com в течение 24 часов после окончания проверки |
-| **AWS** | Да, для перечня сервисов (EC2, RDS, Lambda, CloudFront, API Gateway и др.) | Без DoS и флуда (в том числе логинов и API), без перебора DNS-зон и захвата поддоменов |
-| **Cloudflare** | Да, свои зоны и IP | Перед пентестом требуют включить наборы правил WAF (фильтр атак); остальное — по их политике |
-| **Netlify** | Политику выдают по запросу в Trust Center | Подробности — [не проверено] |
-| **Зарубежный VPS** (Hetzner, DigitalOcean, Contabo и др.) | Зависит от провайдера: смотри договор и правила допустимого использования (AUP): ищи слова «penetration testing», «scanning» | Hetzner (договор Cloud): запрещено сканировать чужие сети и чужие IP-адреса («scanning of foreign networks or foreign IP addresses»), отдельной политики пентеста не нашёл — [не проверено]. DigitalOcean, Contabo — [не проверено]. DoS и флуд — нельзя нигде. Правил нет — спроси поддержку письменно до активной проверки |
-| **Российский VPS / хостинг** (Timeweb, Selectel, REG.RU и др.) | Смотри договор и правила своего провайдера | Если правил нет — спроси поддержку письменно до активной проверки |
+| **Vercel** | Only the **Pro and Enterprise** plans. **Not allowed on Hobby** | Do not target Vercel's infrastructure. Large-volume scans — Enterprise only, with a notice to the manager. You pay for the extra function and traffic costs. Rules dated 30.07.2026 |
+| **Supabase** | Yes, your own project without approval: Auth, Database, Edge Functions, Storage, Realtime | No DoS (attacks that «take the service down»), request flooding or attacks on other projects. A hole in Supabase itself — report to security@supabase.com within 24 hours after the check ends |
+| **AWS** | Yes, for the list of services (EC2, RDS, Lambda, CloudFront, API Gateway, etc.) | No DoS and flooding (including logins and API), no DNS zone brute force or subdomain takeover |
+| **Cloudflare** | Yes, your own zones and IPs | Before a pentest they require turning on the WAF rule sets (attack filter); the rest — per their policy |
+| **Netlify** | The policy is issued on request in the Trust Center | Details — [не проверено] |
+| **Foreign VPS** (Hetzner, DigitalOcean, Contabo, etc.) | Depends on the provider: read the contract and the acceptable use policy (AUP): look for the words «penetration testing», «scanning» | Hetzner (Cloud contract): scanning other networks and other IP addresses is forbidden («scanning of foreign networks or foreign IP addresses»), I did not find a separate pentest policy — [не проверено]. DigitalOcean, Contabo — [не проверено]. DoS and flooding — not allowed anywhere. No rules — ask the support in writing before an active check |
+| **Russian VPS / hosting** (Timeweb, Selectel, REG.RU, etc.) | Read the contract and the rules of your provider | If there are no rules — ask the support in writing before an active check |
 
-### Где можно атаковать: localhost и staging
+### Where you can attack: localhost and staging
 
-Это правило дословно повторяет скилл `besecurity-attack` — держи их одинаковыми.
+This rule repeats the skill `besecurity-attack` word for word — keep them identical.
 
-- **localhost** (приложение запущено на твоём компьютере) — можно с файлом разрешения. Правила хостинга не нужны: хостинга здесь нет. Облачные сервисы, к которым ходит локальное приложение, остаются чужими: база — только тестовый проект и по правилам провайдера (у Supabase — без DoS и флуда), платёжка, ИИ-API и почта — не цель.
-- **staging у хостинга** (копия сайта на Vercel, Netlify, своём VPS и т. п.) — файл разрешения **и** правила пентеста этого хостинга: найти, процитировать, тариф подходит (Vercel — только Pro и Enterprise; Cloudflare — сначала наборы правил WAF). Правил нет или они запрещают — атакуй localhost.
-- **боевой домен** — никогда.
+- **localhost** (the app runs on your computer) — allowed with the permission file. Hosting rules are not needed: there is no hosting here. Cloud services the local app calls remain someone else's: the database — only a test project and under the provider's rules (Supabase — no DoS and flooding), the payment provider, AI API and mail are not a target.
+- **staging at a hosting** (a copy of the site on Vercel, Netlify, your own VPS, etc.) — the permission file **and** that hosting's pentest rules: find them, quote them, the plan fits (Vercel — only Pro and Enterprise; Cloudflare — WAF rule sets first). No rules, or they forbid it — attack localhost.
+- **the live domain** — never.
 
-**Автотесты — не атака на сервер.** Тест-атаки на оплату (`besecurity-payments-attack`, способ А) вызывают твой код напрямую, с заглушкой вместо платёжки и временной базой: в сеть ничего не уходит, файл разрешения не нужен. Запрос ушёл наружу — это уже правила выше.
+**Autotests are not an attack on a server.** Test attacks on payments (`besecurity-payments-attack`, method А) call your code directly, with a stub instead of the payment provider and a temporary database: nothing goes out to the network, no permission file is needed. If a request went outside, the rules above apply.
 
-**Для Vercel Hobby это значит:** пассивные проверки можно (заголовки, свой JS, MDN Observatory, `check_site.py`). Активные сканы и ИИ-пентестер — на localhost, на staging у хостинга, где это разрешено, или после перехода на Pro.
+**For Vercel Hobby this means:** passive checks are allowed (headers, your own JS, MDN Observatory, `check_site.py`). Active scans and the AI pentester — on localhost, on staging at a hosting where it is allowed, or after moving to Pro.
 
-## 4. Правила ИИ-провайдеров
+## 4. AI providers' rules
 
-У Anthropic и OpenAI есть кибер-фильтры: активный пентест через модель может прерываться, для части сценариев нужна программа верификации (Cyber Verification Program). Обходить фильтры не надо. Работай по своему staging и держи файл разрешения рядом.
+Anthropic and OpenAI have cyber filters: an active pentest through the model may be interrupted, and some scenarios need a verification program (Cyber Verification Program). Do not try to bypass the filters. Work on your own staging and keep the permission file at hand.
 
-## 5. Как легально проверять чужое: bug bounty
+## 5. How to check someone else's thing legally: bug bounty
 
-- **Площадки.** Международные: [HackerOne](https://www.hackerone.com/), [Bugcrowd](https://www.bugcrowd.com/), [Intigriti](https://www.intigriti.com/). Российские: [Standoff Bug Bounty](https://bugbounty.standoff365.com/), [BI.ZONE Bug Bounty](https://bi.zone/bug-bounty). Правила программы на площадке — это и есть письменное разрешение. Проверяешь только то, что входит в её скоуп (список разрешённых целей).
-- **Если случайно наткнулся на дыру в чужом приложении:** ничего не скачивай и не «доказывай» дампом, никому не показывай. Найди `/.well-known/security.txt` или контакт безопасности и напиши коротко: что, где, когда. Денег не требуй: это уже вымогательство.
-- **Для себя:** положи на сайт `/.well-known/security.txt` (RFC 9116) с полями `Contact:` и `Expires:` (пункт А8). Тогда о дыре тебе сообщат раньше, чем ею воспользуются.
+- **Platforms.** International: [HackerOne](https://www.hackerone.com/), [Bugcrowd](https://www.bugcrowd.com/), [Intigriti](https://www.intigriti.com/). Russian: [Standoff Bug Bounty](https://bugbounty.standoff365.com/), [BI.ZONE Bug Bounty](https://bi.zone/bug-bounty). The program's rules on the platform are the written permission. You check only what is in its scope (the list of allowed targets).
+- **If you accidentally stumbled on a hole in someone else's app:** download nothing and do not «prove» it with a dump, show it to no one. Find `/.well-known/security.txt` or a security contact and write briefly: what, where, when. Do not demand money: that is already extortion.
+- **For yourself:** put `/.well-known/security.txt` (RFC 9116) with the fields `Contact:` and `Expires:` on your site (item А8). Then you will hear about a hole before it is exploited.
 
-## 6. Безопасность самой проверки
+## 6. Safety of the check itself
 
-- Сканеры тоже взламывают: Trivy в марте 2026, tj-actions в марте 2025. Ставь только официальные релизы, а GitHub Actions закрепляй по полному SHA (Д6).
-- Скиллы и плагины для Claude Code читай до установки (Д9). Это касается и этого набора.
-- Агенту не выдавай боевые ключи и права на удаление. В 2025 году агент Replit удалил боевую базу во время «заморозки кода».
-- ИИ-пентестер не запускай на чужом или непроверенном коде: инструкции, спрятанные в репозитории, могут им управлять (Shannon предупреждает об этом прямо).
+- Scanners get hacked too: Trivy in March 2026, tj-actions in March 2025. Install only official releases, and pin GitHub Actions to the full SHA (Д6).
+- Read skills and plugins for Claude Code before installing them (Д9). This applies to this set as well.
+- Do not give the agent live keys and delete rights. In 2025 the Replit agent deleted a live database during a «code freeze».
+- Do not run the AI pentester on someone else's or unchecked code: instructions hidden in the repository can control it (Shannon warns about this directly).
 
-## Что проверяет агент перед любой активной проверкой
+## What the agent checks before any active check
 
-Это часть скилла `besecurity-attack` ([SKILL.md](../skills/besecurity-attack/SKILL.md)):
+This is part of the skill `besecurity-attack` ([SKILL.md](../skills/besecurity-attack/SKILL.md)):
 
-1. Чей домен — не продолжать, пока человек не подтвердит, что он его.
-2. Есть ли `SECURITY_TESTING_AUTHORIZATION.md` и записана ли в нём цель.
-3. Где цель. localhost — правила хостинга не нужны. Staging у хостинга — какой хостинг и тариф и что его правила говорят о пентесте (таблица раздела 3).
-4. Для staging правила запрещают или их нет — не запускать и предложить localhost (или тариф, где можно). Подробно — «Где можно атаковать» выше.
-5. Чужие домены и сервисы в коде — не трогать, только упомянуть в отчёте.
+1. Whose domain it is — do not continue until the person confirms it is theirs.
+2. Whether `SECURITY_TESTING_AUTHORIZATION.md` exists and whether the target is written in it.
+3. Where the target is. localhost — hosting rules are not needed. Staging at a hosting — which hosting and plan, and what its rules say about pentests (the table in section 3).
+4. For staging, the rules forbid it or there are none — do not run, and suggest localhost (or a plan where it is allowed). In detail — section «Where you can attack: localhost and staging» above.
+5. Other people's domains and services in the code — do not touch, only mention in the report.
 
-## Источники
+## Sources
 
 - УК РФ, ст. 272 (КонсультантПлюс): https://www.consultant.ru/document/cons_doc_LAW_10699/5c337673c261a026c476d578035ce68a0ae86da0/
 - УК РФ, ст. 273: https://legalacts.ru/kodeks/UK-RF/osobennaja-chast/razdel-ix/glava-28/statja-273/
-- Госдума отклонила законопроект о «белых» хакерах (08.07.2025): https://kod.ru/gosduma-no-white-hats
-- Vercel, пентест: https://vercel.com/kb/guide/penetration-testing-on-vercel
-- Supabase, пентест: https://supabase.com/docs/guides/security/security-testing
-- AWS, пентест: https://aws.amazon.com/security/penetration-testing/
-- Cloudflare, сканы и пентест: https://developers.cloudflare.com/fundamentals/reference/scans-penetration/
+- The Госдума rejected the bill on «white» hackers (08.07.2025): https://kod.ru/gosduma-no-white-hats
+- Vercel, pentest: https://vercel.com/kb/guide/penetration-testing-on-vercel
+- Supabase, pentest: https://supabase.com/docs/guides/security/security-testing
+- AWS, pentest: https://aws.amazon.com/security/penetration-testing/
+- Cloudflare, scans and pentest: https://developers.cloudflare.com/fundamentals/reference/scans-penetration/
 - Netlify Trust Center: https://www.netlify.com/trust-center/
-- Hetzner, условия Cloud: https://www.hetzner.com/legal/cloud-server/
-- Anthropic, Claude Security (кибер-фильтры, верификация): https://claude.com/blog/claude-security-public-beta
-- Shannon, безопасность запуска: https://github.com/KeygraphHQ/shannon/blob/main/docs/safety.md
+- Hetzner, Cloud terms: https://www.hetzner.com/legal/cloud-server/
+- Anthropic, Claude Security (cyber filters, verification): https://claude.com/blog/claude-security-public-beta
+- Shannon, run safety: https://github.com/KeygraphHQ/shannon/blob/main/docs/safety.md
 - RFC 9116 (security.txt): https://www.rfc-editor.org/rfc/rfc9116
-- Инцидент Replit (07.2025): https://www.theregister.com/2025/07/21/replit_saastr_vibe_coding_incident
-- Взлом Trivy (03.2026): https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23
+- Replit incident (07.2025): https://www.theregister.com/2025/07/21/replit_saastr_vibe_coding_incident
+- Trivy compromise (03.2026): https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23

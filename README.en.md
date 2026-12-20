@@ -112,7 +112,7 @@ Checklist: database and RLS, keys, sign-in and permissions, payments, input, AI 
 
 ## What the kit doesn't do
 
-- Doesn't check or attack other people's sites. Attacks target only your localhost (with an authorization file) or your staging (with an authorization file and your host's pentest rules) — [law.md](knowledge/law.md#где-можно-атаковать-localhost-и-staging). Pentesting is not allowed on Vercel Hobby — localhost only.
+- Doesn't check or attack other people's sites. Attacks target only your localhost (with an authorization file) or your staging (with an authorization file and your host's pentest rules) — [law.md](knowledge/law.md#where-you-can-attack-localhost-and-staging). Pentesting is not allowed on Vercel Hobby — localhost only.
 - Doesn't change code without your "ok" and installs nothing without "yes".
 - Doesn't read `.env` and doesn't check whether keys are "live" with providers.
 - Doesn't replace a professional pentest: one AI audit run doesn't find everything — repeat the audit in a new chat.
