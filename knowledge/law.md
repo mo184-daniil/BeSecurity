@@ -44,9 +44,9 @@ If you, your server or your users are in Russia — here is what УК РФ says.
 
 This rule repeats the skill `besecurity-attack` word for word — keep them identical.
 
-- **localhost** (the app runs on your computer) — allowed with the permission file. Hosting rules are not needed: there is no hosting here. Cloud services the local app calls remain someone else's: the database — only a test project and under the provider's rules (Supabase — no DoS and flooding), the payment provider, AI API and mail are not a target.
-- **staging at a hosting** (a copy of the site on Vercel, Netlify, your own VPS, etc.) — the permission file **and** that hosting's pentest rules: find them, quote them, the plan fits (Vercel — only Pro and Enterprise; Cloudflare — WAF rule sets first). No rules, or they forbid it — attack localhost.
-- **the live domain** — never.
+- **localhost** (the app runs on your computer) — allowed with an authorization file. Host rules are not needed: there is no host here. Cloud services the local app talks to stay someone else's: the database — only a test project and under the provider's rules (for Supabase — no DoS and no flooding); the payment provider, AI APIs and email are not targets.
+- **staging at a host** (a copy of the site on Vercel, Netlify, your own VPS, etc.) — an authorization file **and** that host's pentest rules: find them, quote them, the plan qualifies (Vercel — only Pro and Enterprise; Cloudflare — WAF rulesets first). No rules, or they forbid it — attack localhost.
+- **production domain** — never.
 
 **Autotests are not an attack on a server.** Test attacks on payments (`besecurity-payments-attack`, method А) call your code directly, with a stub instead of the payment provider and a temporary database: nothing goes out to the network, no permission file is needed. If a request went outside, the rules above apply.
 
