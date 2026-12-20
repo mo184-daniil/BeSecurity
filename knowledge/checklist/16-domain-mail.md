@@ -1,45 +1,45 @@
-# 16. Домен и почта: подделка писем, двойники, потеря домена (ДП1–ДП7)
+# 16. Domain and mail: forged emails, lookalikes, losing the domain (ДП1–ДП7)
 
-> Нужна, если у продукта свой домен, даже если с него не шлются письма: без защитных записей письмо «от тебя» подделывается с любого сервера. ДП1, ДП2, ДП5 и ДП6 проверяет скрипт `check_site.py` по публичным записям DNS (через DNS по HTTPS) и RDAP для домена второго уровня; эти сервисы видят имя домена, не хочешь — `--no-dns`. Записи меняются в панели DNS-хостинга (Cloudflare или регистратор). Ошибка в SPF или DMARC отправит твои же письма в спам, поэтому меняй по шагам и проверяй письмом себе. Актуально на 04.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> Needed if the product has its own domain, even if no emails are sent from it: without protective records, an email «from you» can be forged from any server. The script `check_site.py` checks ДП1, ДП2, ДП5 and ДП6 using public DNS records (via DNS over HTTPS) and RDAP for the second-level domain; these services see the domain name — if you don't want that, use `--no-dns`. Records are changed in the DNS hosting panel (Cloudflare or the registrar). A mistake in SPF or DMARC will send your own emails to spam, so change them step by step and check by sending an email to yourself. Current as of 04.12.2026. Table of contents — [INDEX.md](INDEX.md).
 
-### ДП1 · У домена есть SPF и DMARC · высоко
-- **Должно быть:** одна TXT-запись `v=spf1 … -all` (или `~all`), где перечислены все сервисы, которые шлют письма от домена; TXT-запись на `_dmarc.<домен>` с `p=quarantine` или `p=reject` и адресом для отчётов `rua=`. Без DMARC письмо «от support@<твой домен>» с чужого сервера доходит до пользователей — классический фишинг «оплатите счёт».
-- **Как проверить:** скрипт — строка `[ДП1]` (две записи `v=spf1` или `+all` — ✗; `?all` или нет `all` — «!»; есть MX, а SPF нет — «!»; нет DMARC — ✗; `p=none` — «!»). Адрес `rua=` скрипт не смотрит — проверь глазами. Человек: письмо себе в Gmail → «Показать оригинал» → SPF и DMARC `PASS`; разбор по шагам — learndmarc.com.
-- **Как исправить:** собрать всех отправителей в одну запись SPF (`include:` почты, рассылок, платёжки). DMARC вводить по шагам: `p=none` с `rua=` на 2–4 недели → прочитать отчёты → `p=quarantine` → `p=reject`. Отчёты удобно читать в Cloudflare DMARC Management (на всех тарифах, если DNS у Cloudflare) или Postmark DMARC Digests.
-- **Источник:** ACS: implementing-dmarc-dkim-spf-email-security, performing-dmarc-policy-enforcement-rollout, analyzing-email-headers-for-phishing-investigation; https://developers.cloudflare.com/dmarc-management/
+### ДП1 · The domain has SPF and DMARC · высоко
+- **Must be:** one TXT record `v=spf1 … -all` (or `~all`) that lists all services sending emails from the domain; a TXT record at `_dmarc.<домен>` with `p=quarantine` or `p=reject` and a report address `rua=`. Without DMARC, an email «from support@<your domain>» sent from someone else's server reaches users — the classic «оплатите счёт» phishing.
+- **How to check:** script — line `[ДП1]` (two `v=spf1` records or `+all` — ✗; `?all` or no `all` — «!»; there is MX but no SPF — «!»; no DMARC — ✗; `p=none` — «!»). The script does not look at the `rua=` address — check it by eye. The person: an email to yourself in Gmail → «Показать оригинал» → SPF and DMARC `PASS`; a step-by-step breakdown — learndmarc.com.
+- **How to fix:** gather all senders into one SPF record (`include:` of the mail, newsletters, payment provider). Introduce DMARC step by step: `p=none` with `rua=` for 2–4 weeks → read the reports → `p=quarantine` → `p=reject`. Reports are convenient to read in Cloudflare DMARC Management (on all plans, if DNS is at Cloudflare) or Postmark DMARC Digests.
+- **Source:** ACS: implementing-dmarc-dkim-spf-email-security, performing-dmarc-policy-enforcement-rollout, analyzing-email-headers-for-phishing-investigation; https://developers.cloudflare.com/dmarc-management/
 
-### ДП2 · Домены без почты явно запрещают её подделку · средне · если у домена нет почты
-- **Должно быть:** у каждого своего домена без почты (основной, если с него письма не шлются, а также запасные, старые, лендинги): `v=spf1 -all`, `_dmarc` с `p=reject` и пустой MX — `MX 0 .` (RFC 7505). Домен совсем без записей подделывать проще всего.
-- **Как проверить:** скрипт — строка `[ДП2]` (у домена нет MX, а SPF и DMARC не запрещают письма — «!»). Остальные свои домены — тем же скриптом по одному.
-- **Как исправить:** три записи в DNS: TXT `v=spf1 -all` на корне домена, TXT `v=DMARC1; p=reject` на `_dmarc`, MX с приоритетом 0 и значением `.`.
-- **Источник:** ACS: implementing-dmarc-dkim-spf-email-security; https://www.rfc-editor.org/rfc/rfc7505
+### ДП2 · Domains without mail explicitly forbid forging it · средне · if the domain has no mail
+- **Must be:** every domain of yours without mail (the main one, if no emails are sent from it, as well as spare ones, old ones, landing pages): `v=spf1 -all`, `_dmarc` with `p=reject` and a null MX — `MX 0 .` (RFC 7505). A domain with no records at all is the easiest to forge.
+- **How to check:** script — line `[ДП2]` (the domain has no MX, and SPF and DMARC do not forbid emails — «!»). Your other domains — with the same script, one at a time.
+- **How to fix:** three records in DNS: TXT `v=spf1 -all` at the domain root, TXT `v=DMARC1; p=reject` at `_dmarc`, MX with priority 0 and value `.`.
+- **Source:** ACS: implementing-dmarc-dkim-spf-email-security; https://www.rfc-editor.org/rfc/rfc7505
 
-### ДП3 · Письма подписаны DKIM твоего домена · средне
-- **Должно быть:** каждый сервис, который шлёт письма от домена (почта, рассылки, письма входа через свой SMTP), подписывает их ключом DKIM твоего домена. Тогда DMARC проходит даже у пересланных писем.
-- **Как проверить:** человек: письмо от каждого сервиса себе → «Показать оригинал» → `dkim=pass header.d=<твой домен>`, а не домен сервиса.
-- **Как исправить:** в кабинете сервиса — раздел подтверждения домена (Domain authentication) → добавить в DNS выданные записи вида `<селектор>._domainkey`.
-- **Источник:** ACS: implementing-dmarc-dkim-spf-email-security, analyzing-email-headers-for-phishing-investigation.
+### ДП3 · Emails are signed with your domain's DKIM · средне
+- **Must be:** every service that sends emails from the domain (mail, newsletters, sign-in emails via your own SMTP) signs them with your domain's DKIM key. Then DMARC passes even for forwarded emails.
+- **How to check:** the person: an email from each service to yourself → «Показать оригинал» → `dkim=pass header.d=<твой домен>`, not the service's domain.
+- **How to fix:** in the service's dashboard — the domain verification section (Domain authentication) → add to DNS the issued records of the form `<селектор>._domainkey`.
+- **Source:** ACS: implementing-dmarc-dkim-spf-email-security, analyzing-email-headers-for-phishing-investigation.
 
-### ДП4 · Двойники домена и сертификаты на твоё имя под присмотром · средне
-- **Должно быть:** раз в месяц ты смотришь, не появились ли похожие домены (`examp1e.com`, `example-pay.com`) с сайтом или почтой и какие сертификаты выданы на твой домен. Выданные сертификаты публичны: по ним за минуту находят и фишинговые двойники, и твои staging-поддомены (А7).
-- **Как проверить:** человек: dnstwist — `dnstwist --registered --mxcheck <домен>` или веб-версия dnstwist.it; сертификаты — `https://crt.sh/?identity=%25.<домен>`. Оповещения о новых сертификатах на свой домен — Certificate Transparency Monitoring в Cloudflare (SSL/TLS → Edge Certificates; двойников не ловит) или Cert Spotter (платный, есть пробный период).
-- **Как исправить:** двойник с фишингом — жалоба регистратору и хостингу двойника (адрес abuse — в whois), в Google Safe Browsing (форма Report Phishing) и в Cloudflare, если сайт за ним. Чужой сертификат на твой домен — проверить DNS и доступы (ДП6, М5) и пройти [incident.md](../incident.md).
-- **Источник:** ACS: analyzing-typosquatting-domains-with-dnstwist, analyzing-certificate-transparency-for-phishing, auditing-tls-certificate-transparency-logs, analyzing-tls-certificate-transparency-logs, performing-brand-monitoring-for-impersonation; https://developers.cloudflare.com/ssl/edge-certificates/additional-options/certificate-transparency-monitoring/, https://sslmate.com/certspotter/pricing
+### ДП4 · Lookalike domains and certificates in your name are watched · средне
+- **Must be:** once a month you check whether lookalike domains (`examp1e.com`, `example-pay.com`) with a site or mail have appeared and which certificates have been issued for your domain. Issued certificates are public: from them, within a minute, people find both phishing lookalikes and your staging subdomains (А7).
+- **How to check:** the person: dnstwist — `dnstwist --registered --mxcheck <домен>` or the web version dnstwist.it; certificates — `https://crt.sh/?identity=%25.<домен>`. Alerts about new certificates for your domain — Certificate Transparency Monitoring in Cloudflare (SSL/TLS → Edge Certificates; does not catch lookalikes) or Cert Spotter (paid, has a trial period).
+- **How to fix:** a lookalike with phishing — a complaint to the lookalike's registrar and hosting (the abuse address is in whois), to Google Safe Browsing (the Report Phishing form) and to Cloudflare, if the site is behind it. Someone else's certificate for your domain — check DNS and access (ДП6, М5) and go through [incident.md](../incident.md).
+- **Source:** ACS: analyzing-typosquatting-domains-with-dnstwist, analyzing-certificate-transparency-for-phishing, auditing-tls-certificate-transparency-logs, analyzing-tls-certificate-transparency-logs, performing-brand-monitoring-for-impersonation; https://developers.cloudflare.com/ssl/edge-certificates/additional-options/certificate-transparency-monitoring/, https://sslmate.com/certspotter/pricing
 
-### ДП5 · CAA-запись пускает только свои центры сертификации · низко
-- **Должно быть:** CAA-запись в DNS перечисляет центры сертификации, которым можно выдавать сертификаты на домен; остальные откажут злоумышленнику.
-- **Как проверить:** скрипт — строка `[ДП5]` (CAA есть — ✓ со списком центров; нет — «·», по желанию).
-- **Как исправить:** узнать в справке хостинга, какими центрами он выпускает сертификаты, и перечислить все: `0 issue "letsencrypt.org"` и т. д. Ошибка ломает продление сертификата — сайт перестанет открываться. Cloudflare с Universal SSL сам добавляет свои центры, как только в зоне появляется любая CAA-запись.
-- **Источник:** ACS: auditing-tls-certificate-transparency-logs; https://developers.cloudflare.com/ssl/edge-certificates/caa-records/
+### ДП5 · The CAA record lets in only your own certificate authorities · низко
+- **Must be:** a CAA record in DNS lists the certificate authorities that may issue certificates for the domain; the rest will refuse an attacker.
+- **How to check:** script — line `[ДП5]` (CAA present — ✓ with the list of authorities; absent — «·», optional).
+- **How to fix:** find out in the hosting's help which authorities it issues certificates with, and list them all: `0 issue "letsencrypt.org"` and so on. A mistake breaks certificate renewal — the site will stop opening. Cloudflare with Universal SSL adds its own authorities itself as soon as any CAA record appears in the zone.
+- **Source:** ACS: auditing-tls-certificate-transparency-logs; https://developers.cloudflare.com/ssl/edge-certificates/caa-records/
 
-### ДП6 · Домен защищён у регистратора и не истечёт · высоко
-- **Должно быть:** включено автопродление и привязана рабочая карта; 2FA у регистратора и DNS-хостинга (М5); включена блокировка трансфера; почта для восстановления у регистратора — не на этом же домене. Просроченный домен перекупают, и новый владелец получает письма сброса пароля, OAuth-редиректы и вебхук бота.
-- **Как проверить:** скрипт — строка `[ДП6]` (срок по RDAP: 30 дней и меньше — «!», 7 и меньше — ✗; в статусе нет «client transfer prohibited» — «!»). У .ru и .рф RDAP нет (их нет в списке RDAP у IANA), как и у части других зон, — там «?», смотри в кабинете регистратора.
-- **Как исправить:** включить автопродление и блокировку трансфера, 2FA через приложение или ключ, перенести почту восстановления на другой домен. DNSSEC — по желанию: включать и у DNS-хостинга, и у регистратора; перед сменой DNS-провайдера сначала выключить, иначе домен перестанет открываться.
-- **Источник:** ACS: hunting-for-dns-based-persistence, auditing-tls-certificate-transparency-logs; https://data.iana.org/rdap/dns.json
+### ДП6 · The domain is protected at the registrar and will not expire · высоко
+- **Must be:** auto-renewal is on and a working card is attached; 2FA at the registrar and the DNS hosting (М5); transfer lock is on; the recovery email at the registrar is not on this same domain. An expired domain gets bought up, and the new owner receives password reset emails, OAuth redirects and the bot's webhook.
+- **How to check:** script — line `[ДП6]` (expiry from RDAP: 30 days or less — «!», 7 or less — ✗; the status has no «client transfer prohibited» — «!»). .ru and .рф have no RDAP (they are not in IANA's RDAP list), nor do some other zones — there it is «?», look in the registrar's dashboard.
+- **How to fix:** turn on auto-renewal and transfer lock, 2FA via an app or a key, move the recovery email to another domain. DNSSEC — optional: turn it on both at the DNS hosting and at the registrar; before changing the DNS provider, turn it off first, otherwise the domain will stop opening.
+- **Source:** ACS: hunting-for-dns-based-persistence, auditing-tls-certificate-transparency-logs; https://data.iana.org/rdap/dns.json
 
-### ДП7 · Узнаёшь, что сайт склонировали для фишинга · низко
-- **Должно быть:** если кто-то скопировал твою страницу входа на свой домен, тебе приходит сигнал.
-- **Как проверить:** агент: есть ли на странице входа проверка домена или токен-приманка.
-- **Как исправить:** без кода — токен Cloned Website с canarytokens.org (кусок JS на страницу входа, срабатывает на чужом домене). Своими силами — скрипт сравнивает `location.hostname` со своим доменом и при расхождении шлёт `navigator.sendBeacon` на свой адрес, который пишет в журнал (М8) и шлёт сигнал (М9). Ещё признак — чужой `Referer` в журналах, когда двойник грузит твои картинки и скрипты.
-- **Источник:** ACS: implementing-canary-tokens-for-network-intrusion, performing-adversary-in-the-middle-phishing-detection.
+### ДП7 · You find out that the site was cloned for phishing · низко
+- **Must be:** if someone copied your sign-in page to their own domain, you get an alert.
+- **How to check:** agent: whether the sign-in page has a domain check or a decoy token.
+- **How to fix:** without code — the Cloned Website token from canarytokens.org (a piece of JS on the sign-in page, fires on someone else's domain). On your own — a script compares `location.hostname` with your domain and, on a mismatch, sends `navigator.sendBeacon` to your own address, which writes to the log (М8) and sends an alert (М9). Another sign — someone else's `Referer` in the logs when the lookalike loads your images and scripts.
+- **Source:** ACS: implementing-canary-tokens-for-network-intrusion, performing-adversary-in-the-middle-phishing-detection.
