@@ -25,7 +25,7 @@ SCRIPTS = os.path.join(ROOT, "scripts")
 CHECK_SITE = os.path.join(SCRIPTS, "check_site.py")
 CHECK_SECRETS = os.path.join(SCRIPTS, "check_secrets.mjs")
 
-# Вывод скриптов — UTF-8 (✓, ✗, кириллица). Консоль Windows с другой кодировкой не должна ронять сам прогон тестов.
+# Script output is UTF-8 (✓, ✗, Cyrillic). A Windows console with another encoding must not crash the test run itself.
 for _stream in (sys.stdout, sys.stderr):
     try:
         if (_stream.encoding or "").lower().replace("-", "") != "utf8":
@@ -34,7 +34,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 
-# ─── окружение ──────────────────────────────────────────────────────────────
+# ─── environment ──────────────────────────────────────────────────────────────
 
 def clean_env(**extra: str) -> dict:
     """Окружение без прокси: запросы к 127.0.0.1 идут напрямую, наружу через прокси ничего не уходит.
@@ -80,7 +80,7 @@ def find_sh() -> str | None:
         return None
     d = os.path.abspath(exec_path)
     for _ in range(5):  # …/Git/mingw64/libexec/git-core → …/Git
-        # bin\sh.exe — обёртка Git, она сама добавляет в PATH свои mkdir, grep и chmod.
+        # bin\sh.exe is a Git wrapper, it adds its own mkdir, grep and chmod to PATH itself.
         for rel in (("bin", "sh.exe"), ("bin", "bash.exe"), ("usr", "bin", "sh.exe"), ("usr", "bin", "bash.exe")):
             cand = os.path.join(d, *rel)
             if os.path.isfile(cand):
@@ -138,7 +138,7 @@ class SiteRun:
     def has(self, sign: str, item: str, text: str = "") -> bool:
         return any(s == sign and i == item and text in t for s, i, t in self.marks)
 
-    def __str__(self) -> str:  # для сообщений об ошибке теста
+    def __str__(self) -> str:  # for test error messages
         return f"код выхода {self.code}\n{self.out}\n{self.err}"
 
 
@@ -157,7 +157,7 @@ def load_check_site():
     return mod
 
 
-# Ответ DNS через HTTPS в формате JSON Cloudflare и Google: {"Status": 0, "Answer": [{"type": 16, "data": …}]}.
+# DNS over HTTPS response in the Cloudflare and Google JSON format: {"Status": 0, "Answer": [{"type": 16, "data": …}]}.
 DNS_TYPES = {"A": 1, "NS": 2, "CNAME": 5, "MX": 15, "TXT": 16, "AAAA": 28, "CAA": 257}
 
 
@@ -209,7 +209,7 @@ class LocalSite:
                 if callable(spec):
                     spec = spec(self.path, self.headers)
                 if spec == "hang":
-                    site.release.wait(60)  # клиент отвалится по своему таймауту
+                    site.release.wait(60)  # the client will drop on its own timeout
                     self.close_connection = True
                     return
                 code, headers, body = spec
@@ -230,14 +230,14 @@ class LocalSite:
             def do_HEAD(self):  # noqa: N802
                 self._answer(False)
 
-            def log_message(self, *a):  # тишина в выводе тестов
+            def log_message(self, *a):  # silence in the test output
                 pass
 
         class Server(http.server.ThreadingHTTPServer):
             daemon_threads = True
             block_on_close = False
 
-            def handle_error(self, request, client_address):  # клиент закрыл соединение по таймауту — норма
+            def handle_error(self, request, client_address):  # the client closed the connection on timeout - normal
                 pass
 
         self.server = Server(("127.0.0.1", 0), Handler)
@@ -254,7 +254,7 @@ class LocalSite:
         self.server.server_close()
 
 
-# ─── временный git ───────────────────────────────────────────────────────────
+# ─── temporary git ───────────────────────────────────────────────────────────
 
 class TempGit:
     """Временная папка для check_secrets.mjs и, по желанию, git-репозиторий в ней. Глобальные и системные
@@ -285,7 +285,7 @@ class TempGit:
         self.cleanup()
 
     def cleanup(self) -> None:
-        # Git делает файлы объектов «только для чтения» — в Windows их надо разблокировать перед удалением.
+        # Git makes object files read-only - on Windows they must be unlocked before deletion.
         def unlock(func, p, _exc):
             os.chmod(p, 0o700)
             func(p)
@@ -303,7 +303,7 @@ class TempGit:
         os.makedirs(os.path.dirname(full), exist_ok=True)
         if isinstance(text, str):
             text = text.encode("utf-8")
-        with open(full, "wb") as f:  # переводы строк — как есть (\n), без подмены на \r\n
+        with open(full, "wb") as f:  # line endings as is (\n), without replacing with \r\n
             f.write(text)
         return full
 
@@ -324,9 +324,9 @@ class TempGit:
         return run(["node", CHECK_SECRETS, *args], cwd=self.path, env=self.env)
 
 
-# ─── фальшивые ключи ─────────────────────────────────────────────────────────
+# ─── fake keys ─────────────────────────────────────────────────────────
 
-# Как check_secrets.mjs отсеивает примеры (EXAMPLE_VALUE): ключ, собранный здесь, под это попадать не должен.
+# How check_secrets.mjs filters out examples (EXAMPLE_VALUE): a key built here must not fall under that.
 _EXAMPLE = re.compile(r"EXAMPLE|x{4,}|\*{3,}|…|\.\.\.|<|>|your[_-]?|change[_-]?me|placeholder|dummy|sample|"
                       r"redacted|replace[_-]?me|insert[_-]?|test", re.I)
 
@@ -356,7 +356,7 @@ def fake_secret_lines(seed: int = 20261203) -> list[tuple[str, str]]:
         ("строка базы", 'DATABASE_URL = "postgres' + 'ql://app:' + k.s(18) + '@db.internal:5432/app"'),
         ("ЮKassa", 'YOOKASSA_SECRET_KEY = "live_' + k.s(32) + '"'),
         ("CloudPayments", "cloudpayments_api_secret: '" + k.s(32) + "'"),
-        ("общий, в кавычках", 'NOWPAYMENTS_API_KEY = "' + k.s(31) + '7"'),  # цифра нужна общему шаблону
+        ("общий, в кавычках", 'NOWPAYMENTS_API_KEY = "' + k.s(31) + '7"'),  # a digit is needed by the common pattern
         ("общий, без кавычек", "hetzner_token: " + k.s(39) + "4"),
         ("закрытый ключ", "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"),
     ]
@@ -373,7 +373,7 @@ def fake_keys(seed: int = 20261203) -> list[tuple[str, str]]:
         import base64
         b64 = lambda raw: base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")  # noqa: E731
         head = b64('{"alg":"HS256","typ":"JWT"}')
-        for pad in range(3):  # «role» должен лечь на ту же границу base64, что ищет шаблон
+        for pad in range(3):  # «role» must land on the same base64 boundary that the pattern looks for
             body = b64('{"iss":"supabase","ref":"' + "q" * (20 + pad) + '","ro' + 'le":"service_' + 'role"}')
             if "cm9sZSI6InNlcnZpY2Vfcm9sZS" in body:
                 return f"{head}.{body}.{k.s(43)}"
