@@ -1,48 +1,48 @@
 ---
 name: besecurity-recheck
-description: Этап 5 BeSecurity: повторная проверка исправленных пунктов.
+description: Stage 5 of BeSecurity: recheck of the fixed items.
 disable-model-invocation: true
 ---
 
-# Этап 5: повторная проверка исправленного (Т2)
+# Stage 5: recheck of what was fixed (Т2)
 
-`<набор>` — папка на два уровня выше этого файла (в плагине Claude Code — `${CLAUDE_PLUGIN_ROOT}`; не подставился — путь ищется, как в разделе «Где набор» главного скилла `skills/besecurity/SKILL.md`). В командах терминала пиши путь целиком: в Bash переменной `CLAUDE_PLUGIN_ROOT` нет.
+`<набор>` is the folder two levels above this file (in the Claude Code plugin — `${CLAUDE_PLUGIN_ROOT}`; if it was not substituted — find the path as in section «Where the kit is» of the main skill `skills/besecurity/SKILL.md`). In terminal commands write the path in full: Bash has no `CLAUDE_PLUGIN_ROOT` variable.
 
-Этап механический: сверяешь, а не ищешь заново. Код не меняешь.
+The stage is mechanical: you compare, you don't search anew. You don't change the code.
 
-## Выложены ли правки
+## Are the edits deployed
 
-Скрипт `check_site.py` смотрит **живой сайт**. Правка заголовков, CSP, `security.txt`, адресов видна ему только после выкладки (деплоя). Посмотри поле «Выложено на сайт» в `state.md`. Не заполнено — спроси одной строкой: «Ты уже выложил правки на сайт?»
+The `check_site.py` script looks at the **live site**. An edit of headers, CSP, `security.txt`, addresses is visible to it only after deployment. Look at the «Выложено на сайт» field in `state.md`. If it is not filled — ask in one line: «Ты уже выложил правки на сайт?»
 
-## Порядок
+## Order
 
-1. Из `.besecurity/plan.md` возьми строки со статусом «исправлено» и «ждёт выкладки». Других не трогаешь.
-2. Для каждой найди в отчёте находку по **отпечатку** (`ID | файл | функция или роут`) и проверь **тем же способом**:
-   - **пункт скрипта по сайту** (З1–З4, З6–З10, А1–А6, А8–А10, В5, В15, ДП1, ДП2, ДП5, ДП6, К4, ТГ7):
-     - правки выложены — перезапусти тот же скрипт: `python <набор>/scripts/check_site.py <домен> --short`. Домен — только тот, что подтверждён в `state.md`. Один домен — одна команда, с таймаутом 600000 мс или в фоне (до 150 секунд на домен). Строка «? проверка домена прервана» — пункт «проверить позже», а не «закрыто»;
-     - правки ещё не выложены — живой сайт покажет старое, это не «не закрыто». Сверь по коду (где ставится заголовок, что в нём) и, если проект запускается локально, — тем же скриптом по локальному адресу: `python <набор>/scripts/check_site.py http://localhost:<порт> --short`. Сходится — статус **«ждёт выкладки»**: после «выложил» проверишь скриптом по живому домену;
-   - **пункт скрипта по ключам** — `node <набор>/scripts/check_secrets.mjs` (с `--history` для К2);
-   - **пункт кода** — прочитай исправленные файлы и цепочку вызова; убедись, что проверка стоит на сервере и её нельзя обойти соседним роутом. Есть тесты проекта — запусти их; сравнивай с базой «Тесты до правок» в `plan.md`: падение, которое было и до правок, — не новое;
-   - **пункт staging** — та же атака по `besecurity-attack`, **только** если ворота по-прежнему проходят (файл разрешения, окно). Не проходят — статус «проверить на staging» и что для этого нужно;
-   - **пункт «человек»** (кабинет, настройка) — «?» и что открыть, чтобы убедиться.
-3. Статус (смысл каждого — в легенде [plan.md](../../knowledge/templates/plan.md)):
-   - **закрыто** — та же проверка проходит;
-   - **закрыто частично** — сделана часть: что ещё. CSP только в режиме наблюдения (`Content-Security-Policy-Report-Only`; скрипт пишет «закрыто частично: режим наблюдения») — это З3 «закрыто частично», а не «закрыто»: браузер такую политику не применяет;
-   - **ждёт выкладки** — в коде и локально исправлено, на живом сайте ещё нет;
-   - **не закрыто** — проверка не проходит **после выкладки** (или пункт не зависит от выкладки): что осталось.
-   Права и правила те же, что на этапе 1: `.env*` не открываешь, секреты маскируешь.
-4. Заметил новую дыру по пути — отдельный список «новые находки», без глубокого поиска.
+1. From `.besecurity/plan.md` take the lines with the status «исправлено» and «ждёт выкладки». You don't touch the others.
+2. For each one find the finding in the report by its **fingerprint** (`ID | файл | функция или роут`) and check it **the same way**:
+   - **a site-script item** (З1–З4, З6–З10, А1–А6, А8–А10, В5, В15, ДП1, ДП2, ДП5, ДП6, К4, ТГ7):
+     - if the edits are deployed — rerun the same script: `python <набор>/scripts/check_site.py <домен> --short`. The domain — only the one confirmed in `state.md`. One domain — one command, with a timeout of 600000 ms or in the background (up to 150 seconds per domain). The line «? проверка домена прервана» means the item is «проверить позже», not «закрыто»;
+     - if the edits are not deployed yet — the live site will show the old version, this is not «не закрыто». Check against the code (where the header is set, what is in it) and, if the project runs locally, — with the same script against the local address: `python <набор>/scripts/check_site.py http://localhost:<порт> --short`. If it matches — status **«ждёт выкладки»**: after «выложил» you will check it with the script against the live domain;
+   - **a keys-script item** — `node <набор>/scripts/check_secrets.mjs` (with `--history` for К2);
+   - **a code item** — read the fixed files and the call chain; make sure the check is on the server and cannot be bypassed through a neighbouring route. If the project has tests — run them; compare with the «Тесты до правок» baseline in `plan.md`: a failure that was there before the edits too is not new;
+   - **a staging item** — the same attack per `besecurity-attack`, **only** if the gate still passes (the authorization file, the time window). If it doesn't pass — status «проверить на staging» and what is needed for it;
+   - **a «человек» item** (dashboard, setting) — «?» and what to open to make sure.
+3. Status (the meaning of each — in the legend of [plan.md](../../knowledge/templates/plan.md)):
+   - **закрыто** — the same check passes;
+   - **закрыто частично** — part is done: what else. CSP only in observation mode (`Content-Security-Policy-Report-Only`; the script writes «закрыто частично: режим наблюдения») — this is З3 «закрыто частично», not «закрыто»: the browser does not enforce such a policy;
+   - **ждёт выкладки** — fixed in the code and locally, not yet on the live site;
+   - **не закрыто** — the check does not pass **after deployment** (or the item does not depend on deployment): what is left.
+   The rights and rules are the same as at stage 1: you don't open `.env*`, you mask secrets.
+4. If you noticed a new hole on the way — a separate list «новые находки», without a deep search.
 
-## Куда писать
+## Where to write
 
-- Раздел «Этап 5» в отчёте (имя — в поле «Отчёт» `state.md`): `ID | было | стало | как проверено` («скрипт по сайту», «скрипт по localhost», «по коду», «тесты»).
-- В `plan.md` — статус строки. «Не закрыто» → снова «одобрено» (в работу этапа 4) с пометкой, что осталось. «Ждёт выкладки» в этап 4 **не возвращай**: в коде всё сделано, ждём выкладку.
-- В `state.md`: счёт «исправлено / ждёт выкладки / закрыто», «Выложено на сайт», что дальше. Есть «ждёт выкладки» — в «Ждём от человека»: «выкладка».
+- Section «Этап 5» in the report (its name — in the «Отчёт» field of `state.md`): `ID | было | стало | как проверено` («скрипт по сайту», «скрипт по localhost», «по коду», «тесты»).
+- In `plan.md` — the line status. «Не закрыто» → «одобрено» again (back into stage 4 work) with a note on what is left. **Don't return** «Ждёт выкладки» to stage 4: everything is done in the code, we are waiting for deployment.
+- In `state.md`: the count «исправлено / ждёт выкладки / закрыто», «Выложено на сайт», what is next. If there is «ждёт выкладки» — in «Ждём от человека»: «выкладка».
 
-**Ты сабагент** — файлы не пишешь (Claude Code может не дать сабагенту записать отчёт). Верни текстом: раздел «Этап 5» для отчёта, новые статусы строк плана и строки для `state.md`. Запишет главная сессия.
+**If you are a subagent** — you don't write files (Claude Code may not let a subagent write the report). Return as text: the «Этап 5» section for the report, the new statuses of the plan lines and the lines for `state.md`. The main session will write them.
 
-## В конце
+## At the end
 
-- Счёт: закрыто / закрыто частично / ждёт выкладки / не закрыто, что вернулось в план.
-- Есть «ждёт выкладки» — скажи: «Выложи правки и напиши „выложил“ — проверю эти пункты скриптом по живому сайту».
-- Совет: после серии исправлений начать **новый аудит** в новом чате («повтори аудит» → «новый аудит») и сравнить отпечатки — число ✗ должно уменьшиться, новых быть не должно (Т1).
+- Count: закрыто / закрыто частично / ждёт выкладки / не закрыто, what went back into the plan.
+- If there is «ждёт выкладки» — say: «Выложи правки и напиши „выложил“ — проверю эти пункты скриптом по живому сайту».
+- Advice: after a series of fixes, start a **new audit** in a new chat («повтори аудит» → «новый аудит») and compare the fingerprints — the number of ✗ should go down, there should be no new ones (Т1).
