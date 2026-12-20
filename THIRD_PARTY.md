@@ -1,41 +1,41 @@
-# Чужие части и их лицензии
+# Third-party parts and their licenses
 
-> Скиллы и агенты BeSecurity написаны заново по-русски под наш конвейер и чек-лист. Из открытых связок взяты идеи и отдельные правила — только из репозиториев под MIT и Apache-2.0. Текст из репозиториев под AGPL, CC-BY-SA и без лицензии не копировался: на них только ссылки. В начале каждого файла агента есть комментарий — откуда что взято.
-> Лицензии сверены 02.12.2026 по файлу LICENSE в корне каждого репозитория. Скрипты `scripts/` и чек-лист — собственная работа, под [LICENSE](LICENSE) этого репозитория.
+> The BeSecurity skills and agents were written from scratch in Russian for our pipeline and checklist. Ideas and individual rules were taken from open bundles — only from repositories under MIT and Apache-2.0. Text from repositories under AGPL, CC-BY-SA and without a license was not copied: they are only linked. Each agent file starts with a comment saying what was taken from where.
+> Licenses were checked on 02.12.2026 against the LICENSE file in the root of each repository. The `scripts/` scripts and the checklist are our own work, under the [LICENSE](LICENSE) of this repository.
 
-## Что откуда взято (MIT)
+## What was taken from where (MIT)
 
-| Источник | Файлы | Правообладатель | Куда | Что взято |
+| Source | Files | Copyright holder | Where to | What was taken |
 |---|---|---|---|---|
-| [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents) | `security/security-ai-generated-code-auditor.md` | (c) 2025 AgentLand Contributors | `skills/besecurity-audit`, `agents/security-auditor.md` | Публичные и секретные ключи; Supabase `user_metadata` против `app_metadata`; «сначала перевыпусти ключ»; важность prompt injection по месту; без «процента защищённости»; повтор по отпечатку |
-| [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | `skills/security-audit/SKILL.md` | (c) 2025-2026 Cloudflare, Inc. | `skills/besecurity-audit` | Находка = граница доверия + последствие; попытка опровергнуть; один прогон — не полный аудит |
-| [affaan-m/ECC](https://github.com/affaan-m/ECC) | `agents/security-reviewer.md` | (c) 2026 Affaan Mustafa | `skills/besecurity-audit` | Частые ложные срабатывания |
-| [0xSteph/pentest-ai-agents](https://github.com/0xSteph/pentest-ai-agents) | `agents/_scope-guard.md` | (c) 2026 0xSteph | `skills/besecurity-attack`, `agents/security-pentester.md` | Объяснение до запуска; сначала тихое; лимит частоты; доказательства в файлах; метки громкости; жёсткие отказы |
-| [elementalsouls/Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) | `commands/scope.md`, `commands/validate.md`, `skills/hunt-idor`, `skills/hunt-nextjs`, `skills/triage-validation` | (c) 2026 Sachin Sharma | `skills/besecurity-attack` | Область «запрещено всё, что не разрешено»; доказывать вред; ловушка порядка проверок; проверки Next.js |
-| [kulchankas/paranoid](https://github.com/kulchankas/paranoid) | `README.md` | (c) 2026 kulchankas | `skills/besecurity-attack`, `skills/besecurity-recheck` | Цикл «нашёл → доказал → исправили → проверил снова» |
-| [GoldenWing-360/claude-security-skills](https://github.com/GoldenWing-360/claude-security-skills) | `vps-hardening/SKILL.md` | (c) 2026 GoldenWing-360 | `skills/besecurity-server`, `agents/server-hardening.md` | Снимок до изменений; `sshd -t`; второе окно; Docker обходит ufw; без NOPASSWD ALL; аудит `ss -tlnp` |
+| [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents) | `security/security-ai-generated-code-auditor.md` | (c) 2025 AgentLand Contributors | `skills/besecurity-audit`, `agents/security-auditor.md` | Public and secret keys; Supabase `user_metadata` versus `app_metadata`; «first reissue the key»; severity of prompt injection by context; no «percent of protection»; repeat by fingerprint |
+| [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | `skills/security-audit/SKILL.md` | (c) 2025-2026 Cloudflare, Inc. | `skills/besecurity-audit` | Finding = trust boundary + consequence; an attempt to disprove it; one run is not a full audit |
+| [affaan-m/ECC](https://github.com/affaan-m/ECC) | `agents/security-reviewer.md` | (c) 2026 Affaan Mustafa | `skills/besecurity-audit` | Common false positives |
+| [0xSteph/pentest-ai-agents](https://github.com/0xSteph/pentest-ai-agents) | `agents/_scope-guard.md` | (c) 2026 0xSteph | `skills/besecurity-attack`, `agents/security-pentester.md` | Explanation before running; quiet steps first; rate limit; evidence in files; loudness labels; hard refusals |
+| [elementalsouls/Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) | `commands/scope.md`, `commands/validate.md`, `skills/hunt-idor`, `skills/hunt-nextjs`, `skills/triage-validation` | (c) 2026 Sachin Sharma | `skills/besecurity-attack` | Scope «everything not allowed is forbidden»; prove the harm; the check-order trap; Next.js checks |
+| [kulchankas/paranoid](https://github.com/kulchankas/paranoid) | `README.md` | (c) 2026 kulchankas | `skills/besecurity-attack`, `skills/besecurity-recheck` | The cycle «found → proved → fixed → checked again» |
+| [GoldenWing-360/claude-security-skills](https://github.com/GoldenWing-360/claude-security-skills) | `vps-hardening/SKILL.md` | (c) 2026 GoldenWing-360 | `skills/besecurity-server`, `agents/server-hardening.md` | Snapshot before changes; `sshd -t`; a second window; Docker bypasses ufw; no NOPASSWD ALL; `ss -tlnp` audit |
 
-## Идеи из репозитория под Apache-2.0
+## Ideas from a repository under Apache-2.0
 
-Текст и скрипты не копировались: пункты чек-листа и шаги `check_site.py` написаны заново, своими словами и под наш формат. У пункта, где идея пришла отсюда, в источниках стоит `ACS: <имя навыка>`.
+Text and scripts were not copied: the checklist items and the `check_site.py` steps were written from scratch, in our own words and in our format. For an item where the idea came from here, the sources line says `ACS: <skill name>`.
 
-| Источник | Лицензия | Правообладатель | Куда | Что взято |
+| Source | License | Copyright holder | Where to | What was taken |
 |---|---|---|---|---|
-| [mukul975/Anthropic-Cybersecurity-Skills](https://github.com/mukul975/Anthropic-Cybersecurity-Skills) (проект сообщества, с Anthropic не связан) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | авторы репозитория (строки copyright и файла NOTICE в репозитории нет) | `knowledge/checklist/` (группы 01–21), `knowledge/incident.md`, `knowledge/server.md`, `scripts/check_site.py` | Темы проверок из 818 навыков: вход и сессии, API и GraphQL, оплата и злоупотребления, сервер и Docker, домен и почта, ловушки, мониторинг и план на инцидент, ИИ-функции, мобильные приложения. Сверено 04.12.2026 |
+| [mukul975/Anthropic-Cybersecurity-Skills](https://github.com/mukul975/Anthropic-Cybersecurity-Skills) (a community project, not affiliated with Anthropic) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | the repository authors (the repository has no copyright lines and no NOTICE file) | `knowledge/checklist/` (groups 01–21), `knowledge/incident.md`, `knowledge/server.md`, `scripts/check_site.py` | Check topics from 818 skills: login and sessions, API and GraphQL, payment and abuse, server and Docker, domain and mail, traps, monitoring and incident plan, AI features, mobile apps. Checked 04.12.2026 |
 
-## Только ссылки, без заимствования текста
+## Links only, no text borrowed
 
-| Источник | Лицензия | Где упомянут |
+| Source | License | Where mentioned |
 |---|---|---|
-| Рилс DeMh8MwM2c_ ([SOURCES.md](SOURCES.md)) | нет лицензии | `skills/besecurity-server`, `knowledge/server.md`: идея порядка пересказана, текст не копировался |
-| [KeygraphHQ/shannon](https://github.com/KeygraphHQ/shannon) | AGPL-3.0 | `skills/besecurity-attack`, `knowledge/tools.md`: только команда запуска |
-| [usestrix/strix](https://github.com/usestrix/strix) | Apache-2.0 | то же |
-| [zaproxy/zaproxy](https://github.com/zaproxy/zaproxy) | Apache-2.0 | то же |
-| [trailofbits/skills](https://github.com/trailofbits/skills) | CC-BY-SA-4.0 | `knowledge/tools.md`, `knowledge/bundles.md`: только ссылка |
+| Reel DeMh8MwM2c_ ([SOURCES.md](SOURCES.md)) | no license | `skills/besecurity-server`, `knowledge/server.md`: the idea of the order was retold, the text was not copied |
+| [KeygraphHQ/shannon](https://github.com/KeygraphHQ/shannon) | AGPL-3.0 | `skills/besecurity-attack`, `knowledge/tools.md`: only the launch command |
+| [usestrix/strix](https://github.com/usestrix/strix) | Apache-2.0 | same |
+| [zaproxy/zaproxy](https://github.com/zaproxy/zaproxy) | Apache-2.0 | same |
+| [trailofbits/skills](https://github.com/trailofbits/skills) | CC-BY-SA-4.0 | `knowledge/tools.md`, `knowledge/bundles.md`: only a link |
 
-## Текст лицензии MIT
+## MIT license text
 
-Одинаков для всех источников из первой таблицы, отличается только строка правообладателя:
+The same for all sources from the first table, only the copyright holder line differs:
 
 ```
 Copyright (c) 2025 AgentLand Contributors
@@ -50,7 +50,7 @@ Copyright (c) 2026 GoldenWing-360
 ```
 MIT License
 
-Copyright (c) <год> <правообладатель — см. список выше>
+Copyright (c) <year> <copyright holder — see the list above>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
