@@ -31,31 +31,31 @@ def not_after(n: float) -> str:
 
 
 DNS = {
-    # mail-good.example: SPF ~all, DMARC reject, MX, CAA. Cloudflare отдаёт TXT кусками в кавычках.
+    # mail-good.example: SPF ~all, DMARC reject, MX, CAA. Cloudflare serves TXT in quoted chunks.
     ("mail-good.example", "TXT"): [("TXT", '"google-site-verification=abc"'),
                                    ("TXT", '"v=spf1 include:_spf.mail.example " "~all"')],
     ("_dmarc.mail-good.example", "TXT"): [("TXT", '"v=DMARC1; p=reject; rua=mailto:dmarc@mail-good.example"')],
     ("mail-good.example", "MX"): [("MX", "10 mx.mail.example.")],
     ("mail-good.example", "CAA"): [("CAA", '0 issue "letsencrypt.org"'), ("CAA", '0 issuewild "pki.goog"')],
-    # mail-bad.example: две записи SPF, DMARC нет, CAA нет. Google отдаёт TXT без кавычек.
+    # mail-bad.example: two SPF records, no DMARC, no CAA. Google serves TXT without quotes.
     ("mail-bad.example", "TXT"): [("TXT", "v=spf1 include:a.example ~all"), ("TXT", "v=spf1 include:b.example -all")],
     ("_dmarc.mail-bad.example", "TXT"): "NXDOMAIN",
     ("mail-bad.example", "MX"): [("MX", "10 mx.mail.example.")],
-    # mail-weak.example: +all и p=none без rua.
+    # mail-weak.example: +all and p=none without rua.
     ("mail-weak.example", "TXT"): [("TXT", "v=spf1 a mx +all")],
     ("_dmarc.mail-weak.example", "TXT"): [("TXT", "v=DMARC1; p=none")],
     ("mail-weak.example", "MX"): [("MX", "10 mx.mail.example.")],
-    # nomail-ok.example: почты нет, всё закрыто; null MX.
+    # nomail-ok.example: no mail, everything closed; null MX.
     ("nomail-ok.example", "TXT"): [("TXT", "v=spf1 -all")],
     ("_dmarc.nomail-ok.example", "TXT"): [("TXT", "v=DMARC1; p=reject")],
     ("nomail-ok.example", "MX"): [("MX", "0 .")],
-    # nomail-open.example: почты нет и ничего не закрыто.
+    # nomail-open.example: no mail and nothing closed.
     ("_dmarc.nomail-open.example", "TXT"): "NXDOMAIN",
-    # nomail-sends.example: MX нет, но SPF разрешает отправку (Resend и подобные).
+    # nomail-sends.example: no MX, but SPF allows sending (Resend and similar).
     ("nomail-sends.example", "TXT"): [("TXT", "v=spf1 include:amazonses.com ~all")],
     ("_dmarc.nomail-sends.example", "TXT"): [("TXT", "v=DMARC1; p=quarantine; rua=mailto:r@nomail-sends.example")],
-    # А9: www — CNAME на сам домен; old — CNAME на удалённое приложение Heroku (цели нет);
-    # docs — CNAME на GitHub Pages (заглушка «проекта нет»); cdn — CNAME на живой Netlify.
+    # А9: www - CNAME to the domain itself; old - CNAME to a deleted Heroku app (no target);
+    # docs - CNAME to GitHub Pages («project does not exist» stub); cdn - CNAME to a live Netlify.
     ("www.site.example", "A"): [("CNAME", "site.example."), ("A", "192.0.2.20")],
     ("old.site.example", "A"): (3, [("CNAME", "gone-app.herokuapp.com.")]),
     ("docs.site.example", "A"): [("CNAME", "someone.github.io."), ("A", "192.0.2.30")],
@@ -76,7 +76,7 @@ class Domain(unittest.TestCase):
         cls.dns = cls.stack.enter_context(LocalSite({"/dns-query": doh_route(DNS)}))
         cls.rdap = rdap = cls.stack.enter_context(LocalSite({}))
         rdap.routes.update({
-            # rdap.org отвечает переадресацией на сервер реестра зоны
+            # rdap.org answers with a redirect to the zone registry server
             "/domain/good.example": (302, {"Location": f"{rdap.url}/registry/domain/good.example"}, ""),
             "/registry/domain/good.example": rdap_json(day(400), ["client transfer prohibited", "active"]),
             "/domain/soon.example": rdap_json(day(20.5), ["active"]),
@@ -117,14 +117,14 @@ class Domain(unittest.TestCase):
     def has(marks, sign: str, item: str, text: str = "") -> bool:
         return any(s == sign and i == item and text in t for s, i, t in marks)
 
-    # ─── ДП1, ДП2, ДП5: почта и CAA ─────────────────────────────────────────
+    # ─── ДП1, ДП2, ДП5: mail and CAA ─────────────────────────────────────────
 
     def test_mail_good(self):
         marks, out, _ = self.run_step("step_mail", "mail-good.example")
-        self.assertTrue(self.has(marks, "✓", "ДП1", "SPF: v=spf1 include:_spf.mail.example ~all"), out)  # куски склеены
+        self.assertTrue(self.has(marks, "✓", "ДП1", "SPF: v=spf1 include:_spf.mail.example ~all"), out)  # chunks joined
         self.assertTrue(self.has(marks, "✓", "ДП1", "DMARC p=reject"), out)
         self.assertTrue(self.has(marks, "✓", "ДП5", "letsencrypt.org, pki.goog"), out)
-        self.assertIn("· [ДП2] у домена есть MX", out)  # «·» — для сведения, в итог не идёт
+        self.assertIn("· [ДП2] у домена есть MX", out)  # «·» is informational, not counted in the total
         self.assertEqual(self.cs.totals, {"✓": 3, "!": 0, "✗": 0, "?": 0})
 
     def test_subdomain_checks_its_second_level_domain(self):
@@ -136,7 +136,7 @@ class Domain(unittest.TestCase):
         marks, out, _ = self.run_step("step_mail", "mail-bad.example")
         self.assertTrue(self.has(marks, "✗", "ДП1", "SPF-записей 2"), out)
         self.assertTrue(self.has(marks, "✗", "ДП1", "DMARC нет (_dmarc.mail-bad.example)"), out)
-        self.assertIn("· [ДП5] CAA нет — по желанию", out)  # без CAA — не «!»: неверная CAA ломает продление
+        self.assertIn("· [ДП5] CAA нет — по желанию", out)  # no CAA is not «!»: a wrong CAA breaks renewal
         self.assertEqual(self.cs.totals["!"] + self.cs.totals["?"], 0, out)
 
     def test_mail_weak(self):
@@ -155,7 +155,7 @@ class Domain(unittest.TestCase):
         self.assertTrue(self.has(marks, "!", "ДП2", "v=spf1 -all (сейчас: нет SPF)"), out)
         self.assertTrue(self.has(marks, "!", "ДП2", "DMARC p=reject (сейчас: нет)"), out)
         self.assertTrue(self.has(marks, "✗", "ДП1", "DMARC нет"), out)
-        self.assertFalse(any(i == "ДП1" and "SPF" in t for _, i, t in marks), out)  # про SPF говорит ДП2, не ДП1
+        self.assertFalse(any(i == "ДП1" and "SPF" in t for _, i, t in marks), out)  # ДП2 speaks about SPF, not ДП1
 
     def test_no_mx_but_sends_mail(self):
         marks, out, _ = self.run_step("step_mail", "nomail-sends.example")
@@ -165,15 +165,15 @@ class Domain(unittest.TestCase):
     def test_doh_down_is_question_and_does_not_stop_site(self):
         start = time.monotonic()
         marks, out, dom = self.run_step("step_mail", "hang.example", TIMEOUT=1.0)
-        self.assertLess(time.monotonic() - start, 15, out)  # короткий таймаут, вопросы — параллельно
+        self.assertLess(time.monotonic() - start, 15, out)  # short timeout, questions in parallel
         self.assertEqual(sorted({(s, i) for s, i, _ in marks}), [("?", "ДП1"), ("?", "ДП2"), ("?", "ДП5")], out)
-        self.assertEqual(dom.silent_in_row, 0)  # сбой DoH — не «сайт не отвечает»
+        self.assertEqual(dom.silent_in_row, 0)  # a DoH failure is not «the site does not respond»
 
     def test_txt_and_caa_formats(self):
         self.assertEqual(self.cs.txt_value('"v=spf1 include:a" " -all"'), "v=spf1 include:a -all")
         self.assertEqual(self.cs.txt_value("v=DMARC1; p=reject"), "v=DMARC1; p=reject")
         self.assertEqual(self.cs.caa_value('0 issue "letsencrypt.org"'), ("issue", "letsencrypt.org"))
-        raw = bytes([0, 5]) + b"issue" + b"pki.goog"  # общий вид RFC 3597: «\# длина байты»
+        raw = bytes([0, 5]) + b"issue" + b"pki.goog"  # general RFC 3597 form: «\# length bytes»
         self.assertEqual(self.cs.caa_value(f"\\# {len(raw)} {raw.hex(' ')}"), ("issue", "pki.goog"))
 
     def test_registrable_domain(self):
@@ -181,7 +181,7 @@ class Domain(unittest.TestCase):
         self.assertEqual(r("app.example.com"), "example.com")
         self.assertEqual(r("example.com"), "example.com")
         self.assertEqual(r("shop.example.co.uk"), "example.co.uk")
-        self.assertEqual(r("my-app.vercel.app"), "")  # домен платформы: записи не твои
+        self.assertEqual(r("my-app.vercel.app"), "")  # platform domain: the records are not yours
         self.assertEqual(r("127.0.0.1"), "")
 
     def test_local_and_no_dns_skip_without_queries(self):
@@ -197,7 +197,7 @@ class Domain(unittest.TestCase):
         self.assertIn("домене платформы vercel.app", out)
         self.assertEqual(len(self.dns.hits) + len(self.rdap.hits), before)
 
-    # ─── ДП6: срок домена и запрет переноса ─────────────────────────────────
+    # ─── ДП6: domain expiry and transfer lock ─────────────────────────────────
 
     def test_rdap_redirect_followed(self):
         marks, out, _ = self.run_step("step_rdap", "good.example")
@@ -236,7 +236,7 @@ class Domain(unittest.TestCase):
         cs.DOM = cs.Domain("https")
         try:
             with contextlib.redirect_stdout(buf):
-                cs.step_rdap("www.good.example", False, {})  # тот же домен второго уровня, тот же прогон
+                cs.step_rdap("www.good.example", False, {})  # same second-level domain, same run
         finally:
             cs.DOM = None
         self.assertIn("good.example уже проверен выше", buf.getvalue())
@@ -244,12 +244,12 @@ class Domain(unittest.TestCase):
     def test_domain_expiry_verdict(self):
         v = self.cs.domain_expiry_verdict
         now = datetime(2026, 12, 4, tzinfo=timezone.utc)
-        self.assertEqual(v("x.example", "2026-12-01T00:00:00Z", now)[0], "✗")      # уже истёк
-        self.assertEqual(v("x.example", "2026-12-10T00:00:00.000Z", now)[0], "✗")  # 6 дней
-        self.assertEqual(v("x.example", "2026-12-30", now)[0], "!")                # 26 дней
+        self.assertEqual(v("x.example", "2026-12-01T00:00:00Z", now)[0], "✗")      # already expired
+        self.assertEqual(v("x.example", "2026-12-10T00:00:00.000Z", now)[0], "✗")  # 6 days
+        self.assertEqual(v("x.example", "2026-12-30", now)[0], "!")                # 26 days
         self.assertEqual(v("x.example", "2027-06-01T00:00:00Z", now)[0], "✓")
 
-    # ─── А9: висячие CNAME ─────────────────────────────────────────────────
+    # ─── А9: dangling CNAMEs ─────────────────────────────────────────────────
 
     def test_dangling_cname(self):
         home = ('<a href="https://docs.site.example/start">docs</a><img src="//cdn.site.example/logo.png">'
@@ -271,8 +271,8 @@ class Domain(unittest.TestCase):
         self.assertTrue(self.has(marks, "✗", "А9", "docs.site.example → CNAME someone.github.io (GitHub Pages): "
                                                    "заглушка «There isn't a GitHub Pages site here»"), out)
         self.assertFalse(any("cdn.site.example" in t or "www.site.example" in t for _, _, t in marks), out)
-        self.assertEqual(sorted(asked), ["cdn.site.example", "docs.site.example"])  # страница — только у сервисов
-        self.assertFalse(any("other.example" in p for _, p, _ in self.dns.hits))  # чужой домен не спрашивали
+        self.assertEqual(sorted(asked), ["cdn.site.example", "docs.site.example"])  # the page - only for services
+        self.assertFalse(any("other.example" in p for _, p, _ in self.dns.hits))  # a foreign domain was not asked
         self.assertEqual(dom.silent_in_row, 0)
 
     def test_no_dangling_cname(self):
@@ -280,7 +280,7 @@ class Domain(unittest.TestCase):
         self.assertEqual([(s, i) for s, i, _ in marks], [("✓", "А9")], out)
         self.assertTrue(self.has(marks, "✓", "А9", "www.clean.example"), out)
 
-    # ─── З9: сертификат ────────────────────────────────────────────────────
+    # ─── З9: certificate ────────────────────────────────────────────────────
 
     def test_certificate_expiry(self):
         v = self.cs.cert_verdict
@@ -305,14 +305,14 @@ class Domain(unittest.TestCase):
         self.assertIn("не на этот домен", text)
         self.assertEqual(verify_error("self-signed certificate")[0], "✗")
         self.assertEqual(verify_error("unable to get local issuer certificate")[0], "?")
-        self.assertEqual(self.cs.tls_error_verdict(TimeoutError("timed out"))[0], "?")  # сеть — не дыра
+        self.assertEqual(self.cs.tls_error_verdict(TimeoutError("timed out"))[0], "?")  # network is not a hole
 
     def test_tls_skipped_locally(self):
         marks, out, _ = self.run_step("step_tls", "127.0.0.1:8000", scheme="http")
         self.assertEqual(marks, [], out)
         self.assertIn("сертификата нет", out)
 
-    # ─── А10: чужое имя в Host ─────────────────────────────────────────────
+    # ─── А10: foreign name in Host ─────────────────────────────────────────────
 
     def vhost(self, route) -> tuple[tuple[str, str], list]:
         with LocalSite({"/": route}) as site:
@@ -349,7 +349,7 @@ class Domain(unittest.TestCase):
     def test_connection_dropped_is_ok(self):
         self.assertEqual(self.cs.vhost_verdict(0, {}, "", "x.invalid", HOME)[0], "✓")
 
-    # ─── З8 и В5 в бою ─────────────────────────────────────────────────────
+    # ─── З8 and В5 in production ─────────────────────────────────────────────────────
 
     def test_cache_deception(self):
         cached = (200, {"Content-Type": "text/html", "CF-Cache-Status": "HIT"}, "<html>spa</html>")
@@ -365,7 +365,7 @@ class Domain(unittest.TestCase):
                 self.assertIn("обман кэша", text)
                 paths = {p for _, p, _ in site.hits}
                 self.assertEqual(len(site.hits), 2)
-                self.assertEqual(len(paths), 1)  # дважды один и тот же случайный адрес
+                self.assertEqual(len(paths), 1)  # the same random address twice
                 self.assertTrue(next(iter(paths)).endswith("/check.css"))
 
     def test_cache_rules(self):
@@ -375,7 +375,7 @@ class Domain(unittest.TestCase):
         self.assertEqual(len(problems([("x", {**cookie, "age": "120"})])[0]), 1)
         self.assertEqual(len(problems([("x", {**cookie, "cache-control": "public, s-maxage=60"})])[1]), 1)
         self.assertEqual(problems([("x", {**cookie, "cache-control": "private, max-age=0"})]), ([], []))
-        self.assertEqual(problems([("x", {"cf-cache-status": "HIT"})]), ([], []))  # без куки кэш — норма
+        self.assertEqual(problems([("x", {"cf-cache-status": "HIT"})]), ([], []))  # without a cookie the cache is normal
 
     def test_debug_in_production_is_hole(self):
         self.assertEqual(self.cs.debug_verdict(["/console — консоль Werkzeug"], local=False)[0], "✗")
