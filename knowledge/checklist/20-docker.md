@@ -1,39 +1,39 @@
-# 20. Docker, если сервис работает в контейнерах (Н1–Н6)
+# 20. Docker, if the service runs in containers (Н1–Н6)
 
-> Необязательная группа: n/a, если в проекте нет `Dockerfile` и `docker-compose*.yml` / `compose*.yaml`, а также на Vercel, Netlify и других платформах, где контейнерами занимается хостинг. На своём VPS идёт вместе с группой 12: порты Docker — С4 и С15, пользователь в контейнере — С2. Команды на сервере и порядок «с копией и откатом» — [server.md](../server.md), раздел 13. Каждый пункт здесь — про одно: взломщик, попавший в контейнер, не должен получить сам сервер и ключи. Актуально на 04.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> Optional group: n/a if the project has no `Dockerfile` and no `docker-compose*.yml` / `compose*.yaml`, and also on Vercel, Netlify and other platforms where the hosting takes care of containers. On your own VPS it goes together with group 12: Docker ports — С4 and С15, the user inside the container — С2. Commands on the server and the order "with a backup and a rollback" — [server.md](../server.md), section 13. Every item here is about one thing: an attacker who got into a container must not get the server itself and the keys. Current as of 04.12.2026. Table of contents — [INDEX.md](INDEX.md).
 
-### Н1 · Контейнер не получает ключей от сервера · критично
-- **Должно быть:** в compose-файлах нет `privileged: true`, `network_mode: host`, `pid: host`, `cap_add` с `SYS_ADMIN` или `ALL`, монтирования `/var/run/docker.sock`, `/` или `/etc` хоста. У сервисов приложения `security_opt: ["no-new-privileges:true"]`. Каждый из этих пунктов даёт взломщику контейнера дорогу на сам сервер.
-- **Как проверить:** агент — grep по `docker-compose*.yml` и `compose*.yaml`; человек на сервере — `docker inspect` из [server.md](../server.md), раздел 13.
-- **Как исправить:** docker.sock нужен Traefik, Portainer, Watchtower, Coolify, Dokploy — давать его через прокси сокета с минимумом разрешённых команд (например, docker-socket-proxy); пометка `:ro` на сокете не помогает — команды Docker остаются доступны целиком. Менять по одному сервису: копия compose-файла, `docker compose up -d`, проверка сайта; откат — старый файл и снова `docker compose up -d`.
-- **Источник:** ACS: hardening-docker-containers-for-production, escaping-containers-to-host, detecting-container-escape-attempts; https://docs.docker.com/engine/security/
+### Н1 · The container gets no keys to the server · критично
+- **Must be:** the compose files have no `privileged: true`, `network_mode: host`, `pid: host`, `cap_add` with `SYS_ADMIN` or `ALL`, no mount of `/var/run/docker.sock`, `/` or `/etc` of the host. The application's services have `security_opt: ["no-new-privileges:true"]`. Each of these gives an attacker who broke into the container a way onto the server itself.
+- **How to check:** agent — grep over `docker-compose*.yml` and `compose*.yaml`; the person on the server — `docker inspect` from [server.md](../server.md), section 13.
+- **How to fix:** docker.sock is needed by Traefik, Portainer, Watchtower, Coolify, Dokploy — give it through a socket proxy with a minimum of allowed commands (for example, docker-socket-proxy); the `:ro` flag on the socket does not help — Docker commands stay available in full. Change one service at a time: a copy of the compose file, `docker compose up -d`, check the site; rollback — the old file and `docker compose up -d` again.
+- **Source:** ACS: hardening-docker-containers-for-production, escaping-containers-to-host, detecting-container-escape-attempts; https://docs.docker.com/engine/security/
 
-### Н2 · Права контейнера урезаны · средне
-- **Должно быть:** у своего приложения `cap_drop: [ALL]`, `read_only: true` с `tmpfs: [/tmp]`, лимиты `mem_limit` и `pids_limit`, `restart: unless-stopped`.
-- **Как проверить:** агент — compose-файл; человек — `docker stats --no-stream` (сколько памяти берёт каждый контейнер).
-- **Как исправить:** начинать со своего приложения на порту выше 1024. Образы баз и nginx вслепую не урезать: Postgres при старте меняет владельца своих файлов и без нужных capabilities не поднимется, nginx на порту 80 нужен `NET_BIND_SERVICE`, а `read_only` ломает всё, что пишет на диск. Один параметр за раз, после каждого — проверка сайта; откат — прошлый compose-файл.
-- **Источник:** ACS: hardening-docker-containers-for-production, performing-container-image-hardening, detecting-container-drift-at-runtime; https://docs.docker.com/reference/compose-file/services/
+### Н2 · The container's rights are cut down · средне
+- **Must be:** your own app has `cap_drop: [ALL]`, `read_only: true` with `tmpfs: [/tmp]`, the limits `mem_limit` and `pids_limit`, `restart: unless-stopped`.
+- **How to check:** agent — the compose file; the person — `docker stats --no-stream` (how much memory each container takes).
+- **How to fix:** start with your own app on a port above 1024. Do not cut down database and nginx images blindly: Postgres changes the owner of its files at start and will not come up without the capabilities it needs, nginx on port 80 needs `NET_BIND_SERVICE`, and `read_only` breaks everything that writes to disk. One parameter at a time, after each — check the site; rollback — the previous compose file.
+- **Source:** ACS: hardening-docker-containers-for-production, performing-container-image-hardening, detecting-container-drift-at-runtime; https://docs.docker.com/reference/compose-file/services/
 
-### Н3 · Docker и runc без известных побегов из контейнера · высоко
-- **Должно быть:** runc не старше 1.1.12 (CVE-2024-21626, «Leaky Vessels») и с исправлениями CVE-2025-31133, CVE-2025-52565, CVE-2025-52881 — версии 1.2.8, 1.3.3, 1.4.0 или новее. Docker стоит из официального репозитория Docker и обновляется (С10).
-- **Как проверить:** человек на сервере — `docker version` (версии Engine, containerd и runc) или `runc --version`.
-- **Как исправить:** обновить Docker из репозитория Docker (`apt list --upgradable`). Обновление перезапускает контейнеры — ночью или с `live-restore` (Н4).
-- **Источник:** ACS: escaping-containers-to-host; https://github.com/opencontainers/runc/security/advisories/GHSA-xr7r-f8xq-vfvv, https://github.com/opencontainers/runc/security/advisories/GHSA-9493-h29p-rfm2
+### Н3 · Docker and runc without known container escapes · высоко
+- **Must be:** runc not older than 1.1.12 (CVE-2024-21626, «Leaky Vessels») and with the fixes for CVE-2025-31133, CVE-2025-52565, CVE-2025-52881 — versions 1.2.8, 1.3.3, 1.4.0 or newer. Docker is installed from the official Docker repository and gets updated (С10).
+- **How to check:** the person on the server — `docker version` (Engine, containerd and runc versions) or `runc --version`.
+- **How to fix:** update Docker from the Docker repository (`apt list --upgradable`). The update restarts the containers — at night or with `live-restore` (Н4).
+- **Source:** ACS: escaping-containers-to-host; https://github.com/opencontainers/runc/security/advisories/GHSA-xr7r-f8xq-vfvv, https://github.com/opencontainers/runc/security/advisories/GHSA-9493-h29p-rfm2
 
-### Н4 · Демон Docker настроен безопасно · высоко
-- **Должно быть:** Docker API не слушает сеть: порты 2375 и 2376 — это root на сервере. У журналов контейнеров есть лимит, иначе они растут, пока не забьют диск. Включены `live-restore` и `no-new-privileges`.
-- **Как проверить:** человек на сервере — `sudo ss -tlnp | grep -E ':2375|:2376'` → пусто; `cat /etc/docker/daemon.json`; `sudo du -sh /var/lib/docker/containers`.
-- **Как исправить:** [server.md](../server.md), раздел 13 — файл целиком, с копией и проверкой JSON, ночью: перезапуск Docker перезапускает все контейнеры. Не дописывать файл через `tee -a` ([server.md](../server.md), «Do not»). Управлять Docker со своего компьютера — через `docker context` по SSH, а не открытым портом.
-- **Источник:** ACS: hardening-docker-daemon-configuration, performing-docker-bench-security-assessment; https://docs.docker.com/reference/cli/dockerd/
+### Н4 · The Docker daemon is configured safely · высоко
+- **Must be:** the Docker API does not listen on the network: ports 2375 and 2376 are root on the server. Container logs have a limit, otherwise they grow until they fill the disk. `live-restore` and `no-new-privileges` are on.
+- **How to check:** the person on the server — `sudo ss -tlnp | grep -E ':2375|:2376'` → empty; `cat /etc/docker/daemon.json`; `sudo du -sh /var/lib/docker/containers`.
+- **How to fix:** [server.md](../server.md), section 13 — the whole file, with a backup and a JSON check, at night: restarting Docker restarts all containers. Do not append to the file with `tee -a` ([server.md](../server.md), «Do not»). Manage Docker from your own computer — through `docker context` over SSH, not through an open port.
+- **Source:** ACS: hardening-docker-daemon-configuration, performing-docker-bench-security-assessment; https://docs.docker.com/reference/cli/dockerd/
 
-### Н5 · В образе нет секретов · критично
-- **Должно быть:** `.dockerignore` исключает `.env*`, `.git` и ключи; в Dockerfile нет `ARG` и `ENV` со значениями ключей — их видит любой, у кого есть образ (`docker history`); в публичных образах на Docker Hub и GHCR нет `.env`.
-- **Как проверить:** агент — Dockerfile с `COPY . .` или `ADD .`, а `.dockerignore` нет или в нём нет `.env`; строки `ARG`/`ENV` с `KEY`, `SECRET`, `TOKEN`, `PASSWORD`. Человек — `docker history --no-trunc <образ>`; видимость пакетов в GitHub → Packages.
-- **Как исправить:** секреты для сборки — `RUN --mount=type=secret` (BuildKit), для запуска — `env_file` или переменные хостинга. Ключ уже попал в опубликованный образ — сначала перевыпустить (К3), потом удалить образ.
-- **Источник:** ACS: scanning-docker-images-with-trivy, securing-container-registry-images; https://docs.docker.com/build/building/secrets/
+### Н5 · No secrets in the image · критично
+- **Must be:** `.dockerignore` excludes `.env*`, `.git` and keys; the Dockerfile has no `ARG` and `ENV` with key values — anyone who has the image sees them (`docker history`); public images on Docker Hub and GHCR have no `.env`.
+- **How to check:** agent — a Dockerfile with `COPY . .` or `ADD .`, while `.dockerignore` is missing or has no `.env`; `ARG`/`ENV` lines with `KEY`, `SECRET`, `TOKEN`, `PASSWORD`. The person — `docker history --no-trunc <образ>`; package visibility in GitHub → Packages.
+- **How to fix:** secrets for the build — `RUN --mount=type=secret` (BuildKit), for running — `env_file` or the hosting's variables. If a key has already got into a published image, first reissue it (К3), then delete the image.
+- **Source:** ACS: scanning-docker-images-with-trivy, securing-container-registry-images; https://docs.docker.com/build/building/secrets/
 
-### Н6 · Образ проверен, база свежая и с версией · средне
-- **Должно быть:** `FROM` с версией (`node:24-slim`, по желанию с `@sha256:`), а не `latest`; сборка в два этапа, в итоговом образе нет компиляторов и исходников; Dependabot обновляет `FROM`.
-- **Как проверить:** агент — `FROM … :latest` или без тега, `image:` без версии в compose. Если сканер уже стоит — `trivy image --severity HIGH,CRITICAL <образ>` или `grype <образ>` (Trivy взламывали в марте 2026 — версия по [tools.md](../tools.md)); `hadolint Dockerfile`.
-- **Как исправить:** slim или distroless база, пересборка раз в месяц; в `.github/dependabot.yml` — `package-ecosystem: "docker"` (для compose-файлов у Dependabot есть отдельная экосистема Docker Compose).
-- **Источник:** ACS: performing-container-image-hardening, implementing-container-image-minimal-base-with-distroless, scanning-container-images-with-grype; https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+### Н6 · The image is scanned, the base is fresh and has a version · средне
+- **Must be:** `FROM` with a version (`node:24-slim`, optionally with `@sha256:`), not `latest`; a two-stage build, the final image has no compilers and no source code; Dependabot updates `FROM`.
+- **How to check:** agent — `FROM … :latest` or without a tag, `image:` without a version in compose. If a scanner is already installed — `trivy image --severity HIGH,CRITICAL <образ>` or `grype <образ>` (Trivy was hacked in March 2026 — version as in [tools.md](../tools.md)); `hadolint Dockerfile`.
+- **How to fix:** a slim or distroless base, rebuild once a month; in `.github/dependabot.yml` — `package-ecosystem: "docker"` (for compose files Dependabot has a separate Docker Compose ecosystem).
+- **Source:** ACS: performing-container-image-hardening, implementing-container-image-minimal-base-with-distroless, scanning-container-images-with-grype; https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
