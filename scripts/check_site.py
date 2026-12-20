@@ -116,8 +116,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.parse import quote, urljoin, urlsplit
 
-# Консоль Windows и перенаправленный вывод по умолчанию не в UTF-8: ✓, ═ и кириллица ломаются.
-# line_buffering — каждая строка уходит сразу, даже в файл или в другой процесс: прогресс виден.
+# Windows console and redirected output are not UTF-8 by default: ✓, ═ and Cyrillic break.
+# line_buffering: each line is flushed at once, even to a file or another process, so progress is visible.
 for _stream in (sys.stdout, sys.stderr):
     try:
         _stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
@@ -130,27 +130,27 @@ totals = {"✓": 0, "!": 0, "✗": 0, "?": 0}
 SHORT = False
 TIMEOUT = 8.0
 MAX_TIME = 150.0
-WORKERS = 4                  # сколько независимых запросов шага идут одновременно (--workers)
+WORKERS = 4                  # how many independent requests of a step run at the same time (--workers)
 requests_made = 0
 _count_lock = threading.Lock()
-interrupted = False          # проверка хотя бы одного домена прервана → код выхода 3, если нет ✗
-ALL_DOMAINS: list[str] = []  # все домены из команды: переход на них — «в области»
-HSTS_MIN = 15768000          # полгода, порог MDN HTTP Observatory
+interrupted = False          # the check of at least one domain was interrupted -> exit code 3 if there is no ✗
+ALL_DOMAINS: list[str] = []  # all domains from the command: moving to them is «в области»
+HSTS_MIN = 15768000          # half a year, the MDN HTTP Observatory threshold
 REDIRECTS = (301, 302, 303, 307, 308)
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]", "::1")
 
-# Сторонние сервисы: DNS через HTTPS (JSON) и RDAP. Их сбой — «?», в счёт «подряд без ответа» сайта не идёт.
+# Third-party services: DNS over HTTPS (JSON) and RDAP. Their failure is «?» and does not count toward the site's «подряд без ответа».
 DOH_DEFAULT = "https://cloudflare-dns.com/dns-query"
 RDAP_DEFAULT = "https://rdap.org"
 DOH = DOH_DEFAULT
 RDAP = RDAP_DEFAULT
-NO_DNS = False               # --no-dns: ни DoH, ни RDAP
-EXT_TIMEOUT = 6.0            # потолок таймаута для DoH, RDAP и поддоменов (меньше --timeout — берётся он)
-ext_made = 0                 # запросов к DoH и RDAP
+NO_DNS = False               # --no-dns: neither DoH nor RDAP
+EXT_TIMEOUT = 6.0            # cap on the timeout for DoH, RDAP and subdomains (if --timeout is smaller, it is used)
+ext_made = 0                 # requests to DoH and RDAP
 _doh_cache: dict = {}
-_done: set = set()           # (шаг, домен второго уровня): несколько адресов одного домена в команде — один раз
+_done: set = set()           # (step, second-level domain): several addresses of one domain in the command - once
 
-# Домены платформ: у x.vercel.app почта, CAA и срок домена принадлежат платформе, а не владельцу сайта.
+# Platform domains: for x.vercel.app the mail, CAA and domain expiry belong to the platform, not to the site owner.
 PLATFORM_SUFFIXES = (
     "vercel.app", "netlify.app", "github.io", "gitlab.io", "pages.dev", "workers.dev", "herokuapp.com",
     "onrender.com", "fly.dev", "web.app", "firebaseapp.com", "railway.app", "replit.app", "repl.co", "glitch.me",
@@ -159,22 +159,22 @@ PLATFORM_SUFFIXES = (
     "framer.app", "framer.website", "notion.site", "tilda.ws", "wixsite.com", "myshopify.com", "blogspot.com",
     "wordpress.com", "carrd.co", "pythonanywhere.com",
 )
-# Зоны из двух меток, где домен второго уровня — три метки (example.co.uk). Без списка публичных суффиксов —
-# только частые; неизвестная зона считается одной меткой.
+# Two-label zones where the second-level domain is three labels (example.co.uk). No public suffix list -
+# only the common ones; an unknown zone is treated as one label.
 MULTI_SUFFIXES = frozenset((
     "co.uk", "org.uk", "me.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.nz", "co.jp", "ne.jp", "or.jp",
     "co.kr", "com.br", "com.cn", "com.hk", "com.tw", "com.sg", "com.my", "com.tr", "com.mx", "com.ar", "co.in",
     "co.il", "co.za", "com.ua", "kiev.ua", "org.ua", "in.ua", "pp.ua", "com.ru", "net.ru", "org.ru", "pp.ru",
     "msk.ru", "spb.ru", "com.kz", "org.kz", "com.by", "co.id", "com.vn", "com.pl", "co.th", "com.ph", "com.pk",
 ))
-# Общие CDN: с них грузится любой пакет npm — без integrity (SRI) подмена файла выполнится у всех посетителей.
+# Shared CDNs: any npm package loads from them - without integrity (SRI) a file swap runs for all visitors.
 PUBLIC_CDN = ("cdn.jsdelivr.net", "fastly.jsdelivr.net", "gcore.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com",
               "ajax.googleapis.com", "code.jquery.com", "stackpath.bootstrapcdn.com", "maxcdn.bootstrapcdn.com",
               "cdn.skypack.dev", "esm.sh", "ga.jspm.io", "cdn.statically.io")
-# Домены, через которые раздавали вредоносный код (polyfill.io и связанные с ним, 2024).
+# Domains through which malicious code was served (polyfill.io and related ones, 2024).
 BAD_SCRIPT_HOSTS = ("polyfill.io", "polyfill.com", "polyfillcache.com", "bootcdn.net", "bootcss.com",
                     "staticfile.net", "staticfile.org")
-# Захват поддомена (А9): цель CNAME → заглушка «проекта нет». По can-i-take-over-xyz: Vulnerable → ✗, Edge case → !.
+# Subdomain takeover (А9): CNAME target -> a «project does not exist» stub. Per can-i-take-over-xyz: Vulnerable -> ✗, Edge case -> !.
 TAKEOVER = (
     (("github.io",), ("There isn't a GitHub Pages site here",), "✗", "GitHub Pages"),
     (("herokuapp.com", "herokudns.com", "herokussl.com"), ("no-such-app", "No such app"), "✗", "Heroku"),
@@ -193,9 +193,9 @@ TAKEOVER = (
     (("myshopify.com",), ("Sorry, this shop is currently unavailable",), "!", "Shopify"),
     (("webflow.io", "proxy-ssl.webflow.com"), ("The page you are looking for doesn't exist or has been moved",),
      "!", "Webflow"),
-    (("pages.dev",), (), "✗", "Cloudflare Pages"),  # у Pages висячая запись видна только по NXDOMAIN
+    (("pages.dev",), (), "✗", "Cloudflare Pages"),  # for Pages a dangling record is visible only by NXDOMAIN
 )
-# Отладка в бою (В5): адрес → (что это, признак содержимого). Ответ 200 сам по себе ничего не значит (SPA).
+# Debug in production (В5): path -> (what it is, content marker). A 200 response alone means nothing (SPA).
 DEBUG_PATHS = (
     ("/console", "консоль Werkzeug — выполнение кода на сервере",
      lambda b: "werkzeug" in b.lower() and "console" in b.lower()),
@@ -209,7 +209,7 @@ DEBUG_PATHS = (
     ("/phpinfo.php", "phpinfo(): настройки и переменные окружения",
      lambda b: "phpinfo()" in b and "php version" in b.lower()),
 )
-# Подписи отладочной страницы ошибки — ищем в ответе на несуществующий адрес.
+# Signatures of a debug error page - looked for in the response to a nonexistent address.
 DEBUG_PAGE = (
     ("Django DEBUG = True", re.compile(r"You're seeing this error because you have <code>DEBUG = True</code>|"
                                        r"Using the URLconf defined in")),
@@ -221,7 +221,7 @@ DEBUG_PAGE = (
     ("стек Node.js", re.compile(r"at [\w.<>$]+ \((?:/|[A-Za-z]:\\)[^)]*node_modules")),
     ("ошибка SQL", re.compile(r"SQLSTATE\[")),
 )
-# Главная собрана в режиме разработки.
+# The home page was built in development mode.
 HOME_DEV = (
     ("next dev", re.compile(r'"buildId"\s*:\s*"development"|/_next/static/development/')),
     ("Vite dev-сервер", re.compile(r"/@vite/client")),
@@ -233,8 +233,8 @@ CACHE_HDRS = ("cf-cache-status", "x-cache", "x-vercel-cache", "x-nextjs-cache", 
               "cdn-cache-status")
 CACHE_HIT = re.compile(r"\b(?:hit|stale|updating|revalidated|prerender)\b", re.I)
 
-# Секретные ключи, которым не место в браузере (К4). Публичные — Supabase anon и sb_publishable_, Firebase apiKey,
-# Stripe pk_ — не ищем: они видны по замыслу.
+# Secret keys that do not belong in the browser (К4). Public ones - Supabase anon and sb_publishable_, Firebase apiKey,
+# Stripe pk_ - are not searched: they are visible by design.
 SECRET_JS = [
     ("Stripe/Paddle секрет", re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{20,}")),
     ("Anthropic", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
@@ -259,8 +259,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _open = urllib.request.build_opener(_NoRedirect).open
-# Без проверки сертификата — только там, где сертификат и не может подойти: голый IP (А10) и заглушка
-# на поддомене с чужим CNAME (А9). Содержимому этих ответов не доверяем, только ищем в нём признаки.
+# Without certificate verification - only where a certificate cannot fit anyway: a bare IP (А10) and a stub
+# on a subdomain with a foreign CNAME (А9). We do not trust the content of these responses, we only look for markers in it.
 _INSECURE = ssl.create_default_context()
 _INSECURE.check_hostname = False
 _INSECURE.verify_mode = ssl.CERT_NONE
@@ -275,7 +275,7 @@ class Domain:
     def __init__(self, scheme: str = "https") -> None:
         self.deadline = time.monotonic() + MAX_TIME
         self.silent_in_row = 0
-        self.scheme = scheme  # http — только для своего приложения на localhost
+        self.scheme = scheme  # http - only for your own app on localhost
 
 
 DOM: Domain | None = None
@@ -343,7 +343,7 @@ def _read(r, limit: int, until: float) -> bytes:
 
 def _headers(h) -> dict:
     out = {k.lower(): v for k, v in (h or {}).items()}
-    out["set-cookie-all"] = (h.get_all("Set-Cookie") if h is not None else None) or []  # dict склеивает повторы
+    out["set-cookie-all"] = (h.get_all("Set-Cookie") if h is not None else None) or []  # dict merges repeats
     return out
 
 
@@ -372,7 +372,7 @@ def _request(url: str, method: str = "GET", tries: int = 2, limit: int = 200_000
         _check_deadline()
         if abort is not None and abort.is_set():
             return None
-        time.sleep(0.3 if attempt == 0 else 1.0)  # бережно к своему же серверу
+        time.sleep(0.3 if attempt == 0 else 1.0)  # gentle to your own server
         with _count_lock:
             requests_made += 1
         req = urllib.request.Request(url, method=method, headers={"User-Agent": UA, **(headers or {})})
@@ -390,7 +390,7 @@ def _request(url: str, method: str = "GET", tries: int = 2, limit: int = 200_000
             finally:
                 _close(e)
             return e.code, _headers(e.headers), body.decode("utf-8", "replace")
-        except Exception as e:  # сеть, TLS, таймаут
+        except Exception as e:  # network, TLS, timeout
             err = str(e) or e.__class__.__name__
     return 0, {}, err
 
@@ -442,7 +442,7 @@ def ext_request(url: str, headers: dict | None = None, limit: int = 200_000, ins
         finally:
             _close(e)
         return e.code, _headers(e.headers), body
-    except Exception as e:  # сеть, TLS, таймаут
+    except Exception as e:  # network, TLS, timeout
         return 0, {}, str(e) or e.__class__.__name__
 
 
@@ -454,7 +454,7 @@ def ext_all(fn, items: list) -> list:
         return list(pool.map(fn, items))
 
 
-# ─── DNS через HTTPS и RDAP ──────────────────────────────────────────────────
+# ─── DNS over HTTPS and RDAP ──────────────────────────────────────────────────
 
 def doh(name: str, rtype: str) -> tuple[int | None, list[tuple[int, str]], str]:
     """DNS-запрос через HTTPS (JSON, формат Cloudflare и Google). → (Status, [(тип, data)], ошибка).
@@ -591,7 +591,7 @@ def fetch_all(reqs: list[dict]):
     try:
         futures = [pool.submit(_request, abort=abort, **r) for r in reqs]
         for fut in futures:
-            res = fut.result()  # Stop из потока (вышло время на домен) поднимается здесь, в порядке списка
+            res = fut.result()  # Stop from a thread (the per-domain time ran out) is raised here, in list order
             _count(res[0], False)
             yield res
     finally:
@@ -617,11 +617,11 @@ def info(item: str, text: str) -> None:
 
 
 def mask(s: str) -> str:
-    # Правило набора: тип и первые 4 символа.
+    # Set rule: type and first 4 characters.
     return s[:2] + "…" if len(s) <= 10 else s[:4] + "…(" + str(len(s)) + " зн.)"
 
 
-# ─── шаги ────────────────────────────────────────────────────────────────────
+# ─── steps ────────────────────────────────────────────────────────────────────
 
 def check_frame(h: dict, miniapp: bool) -> None:
     csp = h.get("content-security-policy", "")
@@ -755,8 +755,8 @@ def tls_error_verdict(err: Exception) -> tuple[str, str]:
 
 
 def step_tls(d: str, miniapp: bool, ctx: dict) -> None:
-    # Отдельное TLS-соединение (то же рукопожатие, что у обычного GET): срок и проверка сертификата.
-    # Идёт первым: с истёкшим сертификатом главная не откроется, и причина должна быть видна.
+    # A separate TLS connection (the same handshake as a normal GET): certificate expiry and validation.
+    # Goes first: with an expired certificate the home page will not open, and the reason must be visible.
     global requests_made
     if local_run(d):
         note("локально по http: сертификата нет — срок смотри на боевом домене")
@@ -783,8 +783,8 @@ def step_tls(d: str, miniapp: bool, ctx: dict) -> None:
 
 
 def step_home(d: str, miniapp: bool, ctx: dict) -> None:
-    # Главная: заголовки, куки и список скриптов — одним GET. Переход внутри того же домена (/ → /ru/)
-    # проходим (до 3 раз), чтобы оценить настоящую страницу, а не ответ-переадресацию.
+    # Home page: headers, cookies and the list of scripts - in one GET. A redirect inside the same domain (/ -> /ru/)
+    # is followed (up to 3 times) to evaluate the real page, not the redirect response.
     url = u(d)
     code, h, home = fetch(url)
     for _ in range(3):
@@ -835,7 +835,7 @@ def step_home(d: str, miniapp: bool, ctx: dict) -> None:
 
 
 def step_http(d: str, miniapp: bool, ctx: dict) -> None:
-    # http → https. Один заход: закрытый порт 80 — тоже нормальный вариант.
+    # http -> https. One attempt: a closed port 80 is also a normal outcome.
     if DOM and DOM.scheme == "http":
         note("локально: переход с http не проверяется")
         return
@@ -852,7 +852,7 @@ def step_http(d: str, miniapp: bool, ctx: dict) -> None:
 
 
 def step_files(d: str, miniapp: bool, ctx: dict) -> None:
-    # Код 200 сам по себе не утечка: SPA часто отдаёт index.html на любой адрес. Утечка — содержимое файла.
+    # A 200 code alone is not a leak: an SPA often serves index.html on any address. A leak is the file content.
     checks = [
         ("А1", ("/.env", "/.env.local", "/.env.production", "/config/.env", "/web/.env", "/backend/.env"),
          lambda b: re.search(r"(?m)^[A-Z][A-Z0-9_]{2,}=", b)),
@@ -862,7 +862,7 @@ def step_files(d: str, miniapp: bool, ctx: dict) -> None:
          lambda b: '"openapi"' in b or '"swagger"' in b or "swagger-ui" in b.lower()),
     ]
     jobs = [(item, path, is_leak) for item, paths, is_leak in checks for path in paths]
-    # Запросы идут параллельно (fetch_all), строки — в порядке списка: А1, А2, А5.
+    # Requests run in parallel (fetch_all), lines go in list order: А1, А2, А5.
     for (c, _, body), (item, path, is_leak) in zip(fetch_all([{"url": u(d, p)} for _, p, _ in jobs]), jobs):
         if c == 200 and is_leak(body):
             tip = " — срочно убери и перевыпусти все ключи из файла" if item == "А1" else ""
@@ -894,7 +894,7 @@ def step_dot(d: str, miniapp: bool, ctx: dict) -> None:
 
 
 def step_backups(d: str, miniapp: bool, ctx: dict) -> None:
-    # HEAD, чтобы не качать архив целиком; HTML-заглушка SPA с кодом 200 — не утечка.
+    # HEAD, so as not to download the whole archive; an SPA HTML stub with code 200 is not a leak.
     found_bak = []
     paths = ("/backup.zip", "/backup.tar.gz", "/backup.sql", "/db.sql", "/dump.sql", "/database.sql",
              "/site.zip", "/www.zip", f"/{host_of(d).split('.')[0]}.zip")
@@ -920,8 +920,8 @@ def debug_verdict(found: list[str], local: bool) -> tuple[str, str]:
 
 
 def step_debug(d: str, miniapp: bool, ctx: dict) -> None:
-    # Несуществующий адрес (без точки, чтобы дошёл до приложения) — нет ли трассировки на странице ошибки;
-    # известные отладочные адреса — только по узнаваемому содержимому (SPA отдаёт 200 на всё).
+    # A nonexistent address (without a dot, so it reaches the app) - is there a stack trace on the error page;
+    # known debug addresses - only by recognizable content (an SPA returns 200 for everything).
     reqs = [{"url": u(d, f"/besecurity-{junk_name()}"), "tries": 1, "limit": 60_000, "err_body": True}]
     reqs += [{"url": u(d, p), "tries": 1, "limit": 30_000, "err_body": True} for p, _, _ in DEBUG_PATHS]
     found, silent = [], 0
@@ -948,7 +948,7 @@ def step_debug(d: str, miniapp: bool, ctx: dict) -> None:
 
 
 def step_graphql(d: str, miniapp: bool, ctx: dict) -> None:
-    # Apollo с защитой от CSRF не отвечает на GET без особого заголовка — шлём apollo-require-preflight.
+    # Apollo with CSRF protection does not answer GET without a special header - we send apollo-require-preflight.
     hdrs = {"Accept": "application/json", "apollo-require-preflight": "true"}
     reqs = [{"url": u(d, p + GQL_QUERY), "tries": 1, "limit": 100_000, "err_body": True, "headers": hdrs}
             for p in GQL_PATHS]
@@ -992,7 +992,7 @@ def find_secrets(text: str) -> list[str]:
 
 
 def step_js(d: str, miniapp: bool, ctx: dict) -> None:
-    # Свои скрипты главной: открытые карты исходников (А6) и секретные ключи в коде (К4).
+    # The home page's own scripts: open source maps (А6) and secret keys in the code (К4).
     if ctx.get("moved") or ctx.get("locked"):
         note("главная перенаправляет или закрыта паролем — свои скрипты не ищу (А6, К4 смотри на основном домене)")
         return
@@ -1001,13 +1001,13 @@ def step_js(d: str, miniapp: bool, ctx: dict) -> None:
     srcs: list[str] = []
     for s in re.findall(r'<script\b[^>]*\bsrc=["\']([^"\']+\.js)(?:\?[^"\']*)?["\']', home):
         if s.startswith("//") or (s.startswith("http") and d not in s):
-            continue  # чужой CDN — не наш
+            continue  # a foreign CDN is not ours
         url = urljoin(base, s)
         if url not in srcs:
             srcs.append(url)
     leaks = [f"код главной: {x}" for x in find_secrets(home)]
     open_maps = []
-    # По каждому скрипту: сам .js (ключи) и его .js.map — тот же порядок, что при запросах по одному.
+    # For each script: the .js itself (keys) and its .js.map - the same order as with one-by-one requests.
     reqs = [r for s in srcs[:5] for r in ({"url": s, "limit": 3_000_000}, {"url": s + ".map", "limit": 5000})]
     for (c, _, text), r in zip(fetch_all(reqs), reqs):
         name = r["url"].rsplit("/", 1)[-1]
@@ -1081,7 +1081,7 @@ def script_host_state(host: str) -> tuple[str, str]:
         return "dnserr", f"Status {st}"
     reg = registrable(host)
     if not reg:
-        return "gone", ""  # имя на платформе (x.vercel.app): купить нельзя, но занять проект — можно
+        return "gone", ""  # a name on a platform (x.vercel.app): cannot be bought, but the project can be taken over
     if reg == host:
         return "buyable", reg
     st2, _, err2 = doh(reg, "NS")
@@ -1091,7 +1091,7 @@ def script_host_state(host: str) -> tuple[str, str]:
 
 
 def step_thirdparty(d: str, miniapp: bool, ctx: dict) -> None:
-    # Ноль запросов к сайту: HTML главной уже есть, домены проверяем через DoH (и локально — HTML тот же).
+    # Zero requests to the site: the home page HTML is already there, domains are checked via DoH (and locally - the HTML is the same).
     if ctx.get("moved") or ctx.get("locked"):
         note("главная перенаправляет или закрыта паролем — чужие скрипты смотри на основном домене")
         return
@@ -1150,7 +1150,7 @@ def step_cors(d: str, miniapp: bool, ctx: dict) -> None:
         if c == 0:
             continue
         seen.append(path)
-        ctx.setdefault("cors_h", []).append((path, h))  # заголовки кэша этих ответов смотрит З8
+        ctx.setdefault("cors_h", []).append((path, h))  # cache headers of these responses are checked by З8
         acao = h.get("access-control-allow-origin", "").strip()
         cred = h.get("access-control-allow-credentials", "").strip().lower() == "true"
         if acao in (EVIL, "null") and cred:
@@ -1223,7 +1223,7 @@ def probe_deception(d: str) -> str:
 
 
 def step_cache(d: str, miniapp: bool, ctx: dict) -> None:
-    # Уже полученные ответы (главная, /api/ и --api из шага CORS) — без запросов; на боевом домене ещё 2 GET.
+    # Already received responses (home page, /api/ and --api from the CORS step) - no requests; on a production domain 2 more GETs.
     if ctx.get("moved") or ctx.get("locked"):
         note("главная перенаправляет или закрыта паролем — кэш смотри на основном домене")
         return
@@ -1347,8 +1347,8 @@ def step_sectxt(d: str, miniapp: bool, ctx: dict) -> None:
 
 
 def step_www(d: str, miniapp: bool, ctx: dict) -> None:
-    # Пара с www бывает только у домена второго уровня (example.com ↔ www.example.com). У поддомена
-    # (test.example.com) и у localhost её нет — www.test.example.com не проверяем.
+    # A www pair exists only for a second-level domain (example.com <-> www.example.com). A subdomain
+    # (test.example.com) and localhost do not have one - www.test.example.com is not checked.
     bare = d[4:] if d.startswith("www.") else d
     if (DOM and DOM.scheme == "http") or is_local(d) or bare.count(".") != 1:
         note("www: только для домена второго уровня — здесь не проверяется")
@@ -1426,7 +1426,7 @@ def nomail_verdict(spf: list[str], dmarc: list[str], null_mx: bool) -> tuple[str
 
 
 def step_mail(d: str, miniapp: bool, ctx: dict) -> None:
-    # 4 вопроса DoH: TXT домена (SPF), TXT _dmarc, MX и CAA. Только домен второго уровня.
+    # 4 DoH questions: domain TXT (SPF), TXT _dmarc, MX and CAA. Second-level domain only.
     reg = dns_domain(d, "почта и CAA домена не проверяются")
     if not reg or not once("mail", reg):
         return
@@ -1488,7 +1488,7 @@ def domain_expiry_verdict(reg: str, raw: str, now: datetime | None = None) -> tu
 
 
 def step_rdap(d: str, miniapp: bool, ctx: dict) -> None:
-    # 1–2 запроса: rdap.org → переадресация → сервер реестра зоны.
+    # 1-2 requests: rdap.org -> redirect -> the zone registry server.
     reg = dns_domain(d, "срок домена не проверяется")
     if not reg or not once("rdap", reg):
         return
@@ -1543,8 +1543,8 @@ def takeover_page(name: str) -> tuple[int, dict, str]:
 
 
 def step_takeover(d: str, miniapp: bool, ctx: dict) -> None:
-    # Поддомены, о которых скрипт знает: www и поддомены того же домена из ссылок главной (до 8). Один вопрос
-    # DoH на имя (A: в ответе и цепочка CNAME); GET — только если CNAME ведёт на сервис из TAKEOVER (до 4 имён).
+    # Subdomains the script knows about: www and subdomains of the same domain from home page links (up to 8). One DoH
+    # question per name (A: the answer includes the CNAME chain); GET - only if the CNAME leads to a service from TAKEOVER (up to 4 names).
     reg = dns_domain(d, "висячие CNAME не проверяются")
     if not reg:
         return
@@ -1587,8 +1587,8 @@ def step_takeover(d: str, miniapp: bool, ctx: dict) -> None:
         mark("✓", "А9", f"висячих CNAME нет: {', '.join(names)} — остальные поддомены проверь в панели DNS")
 
 
-# (название, функция, пункты, идёт не к сайту). Шаги «не к сайту» (DNS, RDAP) выполняются и после того,
-# как сайт перестал отвечать: истёкший домен — частая причина, почему он не открылся.
+# (name, function, items, not going to the site). Steps «не к сайту» (DNS, RDAP) run even after
+# the site stopped responding: an expired domain is a common reason it did not open.
 STEPS = [
     ("сертификат HTTPS", step_tls, "З9", False),
     ("главная: HTTPS, заголовки, CSP, куки", step_home, "З1 З2 З3 З4 З7", False),
@@ -1619,19 +1619,19 @@ def security(d: str, miniapp: bool, api: list[str], scheme: str = "https") -> No
     stopped = False
     for n, (title, fn, _items, ext) in enumerate(STEPS, 1):
         if stopped and not ext:
-            continue  # шаг сайта после прерывания: уже посчитан как «?»
+            continue  # site step after interruption: already counted as «?»
         print(f"  · [{n}/{len(STEPS)}] {title}…")
         try:
             fn(d, miniapp, ctx)
         except Stop as e:
             interrupted = True
-            done_here = fn is step_home and ctx.get("home_code") == 0  # ✗ по главной уже напечатан
+            done_here = fn is step_home and ctx.get("home_code") == 0  # ✗ for the home page is already printed
             left = STEPS[n if done_here else n - 1:]
             go_on = not stopped and not ext and time.monotonic() <= DOM.deadline and any(s[3] for s in left)
             skipped = [s for s in left if s[3]] if stopped else [s for s in left if not s[3]] if go_on else left
             rest = [f"{t} ({i})" for t, _, i, _ in skipped]
             ids = [x for _, _, i, _ in skipped for x in i.split() if x != "—"]
-            totals["?"] += len(ids)  # каждый непроверенный пункт — отдельный «?»
+            totals["?"] += len(ids)  # each unchecked item is a separate «?»
             print(f"  ? [—] проверка домена прервана: {e}."
                   + (f" Не проверено (или не до конца), пунктов {len(ids)}: {'; '.join(rest)}" if rest else ""))
             if go_on:
@@ -1696,7 +1696,7 @@ def main() -> None:
     p.add_argument("--no-dns", action="store_true",
                    help="не спрашивать DoH и RDAP: без почты домена, CAA, срока домена, CNAME и проверки доменов "
                         "чужих скриптов (ДП1–ДП6, А9, часть З10)")
-    p.add_argument("--security", action="store_true", help=argparse.SUPPRESS)  # совместимость со старой командой
+    p.add_argument("--security", action="store_true", help=argparse.SUPPRESS)  # compatibility with the old command
     a = p.parse_args()
     if not a.domains:
         p.print_help()
