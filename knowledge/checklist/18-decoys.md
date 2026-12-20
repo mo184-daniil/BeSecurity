@@ -1,33 +1,33 @@
-# 18. Приманки: узнать о взломе первым (ЛВ1–ЛВ5)
+# 18. Decoys: be the first to know about a breach (ЛВ1–ЛВ5)
 
-> По желанию, но дёшево. Приманка — ненастоящий ключ, запись или файл, которыми никто честный не пользуется: тронули — значит, кто-то уже внутри, и ложных тревог почти нет. Создаёт приманки человек на canarytokens.org (бесплатно, нужна почта для оповещений). Каждую приманку после установки один раз проверь. Список, где какая лежит, храни у себя (в менеджере паролей), а не в репозитории. В публичный репозиторий приманки не класть: сканеры GitHub будут дёргать их каждый день. Сработала приманка — [incident.md](../incident.md). Актуально на 04.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> Optional, but cheap. A decoy is a fake key, record or file that no honest party uses: if it is touched, someone is already inside, and there are almost no false alarms. The person creates the decoys on canarytokens.org (free, an email for alerts is needed). Check each decoy once after setting it up. Keep the list of which decoy lies where with you (in a password manager), not in the repository. Do not put decoys into a public repository: GitHub scanners will trigger them every day. If a decoy fires — [incident.md](../incident.md). Current as of 04.12.2026. Table of contents — [INDEX.md](INDEX.md).
 
-### ЛВ1 · Ключ-приманка среди настоящих секретов · средне
-- **Должно быть:** поддельный AWS-ключ с canarytokens.org (тип AWS keys) лежит там же, где настоящие секреты: на сервере — в `~/.aws/credentials` под профилем вроде `[backup-admin]` или в `.env` как `AWS_BACKUP_KEY`; в переменных хостинга; в секретах CI; в локальном `.env`. На каждое место — свой токен: по тревоге видно, откуда утекло. Если кто-то вытащит файлы и попробует ключ, придёт письмо.
-- **Как проверить:** человек: тестовый вызов с этим ключом (например, `aws sts get-caller-identity --profile backup-admin`) → письмо от canarytokens пришло.
-- **Как исправить:** создать токены и разложить. В репозиторий не класть: ключ похож на настоящий `AKIA…`, и сканер секретов (К1, К6) справедливо поднимет тревогу.
-- **Источник:** ACS: deploying-honeytokens-and-canarytokens, implementing-honeytokens-for-breach-detection, implementing-deception-based-detection-with-canarytoken, deploying-cloud-deception-with-decoy-resources.
+### ЛВ1 · A decoy key among the real secrets · средне
+- **Must be:** a fake AWS key from canarytokens.org (the AWS keys type) lies where the real secrets are: on the server — in `~/.aws/credentials` under a profile like `[backup-admin]` or in `.env` as `AWS_BACKUP_KEY`; in the hosting variables; in the CI secrets; in the local `.env`. Each place gets its own token: from the alert you can see where it leaked from. If someone pulls out the files and tries the key, an email arrives.
+- **How to check:** the person: a test call with this key (for example, `aws sts get-caller-identity --profile backup-admin`) → the email from canarytokens has arrived.
+- **How to fix:** create the tokens and place them. Do not put them into the repository: the key looks like a real `AKIA…`, and the secret scanner (К1, К6) will rightly raise an alarm.
+- **Source:** ACS: deploying-honeytokens-and-canarytokens, implementing-honeytokens-for-breach-detection, implementing-deception-based-detection-with-canarytoken, deploying-cloud-deception-with-decoy-resources.
 
-### ЛВ2 · Строка-приманка в базе пользователей · средне
-- **Должно быть:** в таблице пользователей есть ненастоящий пользователь с уникальной почтой-псевдонимом, которая больше нигде не встречается. Письмо на этот адрес значит, что база утекла: через дамп, бэкап, выгрузку или подрядчика.
-- **Как проверить:** человек: письмо на псевдоним доходит до тебя. Агент: рассылки и аналитика исключают этого пользователя.
-- **Как исправить:** псевдоним — через Cloudflare Email Routing, SimpleLogin или похожий сервис пересылки; у пользователя флаг `is_canary`, который исключает его из рассылок, писем и отчётов, иначе приманка сработает от своих же писем.
-- **Источник:** ACS: implementing-honeytokens-for-breach-detection, deploying-honeytokens-and-canarytokens.
+### ЛВ2 · A decoy row in the users database · средне
+- **Must be:** the users table has a fake user with a unique alias email that appears nowhere else. An email to this address means the database has leaked: through a dump, a backup, an export or a contractor.
+- **How to check:** the person: an email to the alias reaches you. Agent: newsletters and analytics exclude this user.
+- **How to fix:** the alias — via Cloudflare Email Routing, SimpleLogin or a similar forwarding service; the user has an `is_canary` flag that excludes them from newsletters, emails and reports, otherwise the decoy will fire from your own emails.
+- **Source:** ACS: implementing-honeytokens-for-breach-detection, deploying-honeytokens-and-canarytokens.
 
-### ЛВ3 · Ключ-приманка внутри продукта · низко
-- **Должно быть:** в серверном конфиге лежит поддельный ключ «админского API». Запрос с ним пишется в журнал (М8) и шлёт сигнал (М9), а в ответ получает обычный 401.
-- **Как проверить:** агент: есть ли в middleware проверка ключа-приманки. Человек: запрос с ним → сигнал пришёл.
-- **Как исправить:** константа `DECOY_ADMIN_KEY` в серверных переменных; middleware: заголовок с этим ключом → `logEvent('decoy', …)` и `notifyOwner`. В код, который уходит в браузер, не класть — иначе сработает от любопытных.
-- **Источник:** ACS: implementing-deception-based-detection-with-canarytoken, deploying-cloud-deception-with-decoy-resources; Р.
+### ЛВ3 · A decoy key inside the product · низко
+- **Must be:** the server config holds a fake «admin API» key. A request with it is written to the log (М8) and sends an alert (М9), and gets an ordinary 401 in response.
+- **How to check:** agent: whether the middleware checks the decoy key. The person: a request with it → the alert has arrived.
+- **How to fix:** a constant `DECOY_ADMIN_KEY` in the server variables; middleware: a header with this key → `logEvent('decoy', …)` and `notifyOwner`. Do not put it into code that goes to the browser — otherwise it will fire from curious visitors.
+- **Source:** ACS: implementing-deception-based-detection-with-canarytoken, deploying-cloud-deception-with-decoy-resources; Р.
 
-### ЛВ4 · Документ-приманка у владельца · низко
-- **Должно быть:** в почте и облачном диске владельца лежит документ с заманчивым названием («доступы к серверу.docx», «пароли.pdf»), который сообщает, когда его открыли. Угнали почту или диск — узнаешь.
-- **Как проверить:** человек: открыть документ на другом устройстве → письмо пришло.
-- **Как исправить:** canarytokens.org → тип MS Word или Acrobat PDF; положить в почту (письмом себе), облачный диск и папку проектов на ноутбуке. Срабатывает, когда документ открывают в программе с выходом в интернет; без сети — нет.
-- **Источник:** ACS: deploying-honeytokens-and-canarytokens, implementing-deception-based-detection-with-canarytoken.
+### ЛВ4 · A decoy document with the owner · низко
+- **Must be:** the owner's mail and cloud drive hold a document with a tempting name («доступы к серверу.docx», «пароли.pdf») that reports when it is opened. If the mail or the drive is hijacked, you will know.
+- **How to check:** the person: open the document on another device → the email has arrived.
+- **How to fix:** canarytokens.org → the MS Word or Acrobat PDF type; put it in the mail (as an email to yourself), the cloud drive and the projects folder on the laptop. It fires when the document is opened in a program with internet access; without a network it does not.
+- **Source:** ACS: deploying-honeytokens-and-canarytokens, implementing-deception-based-detection-with-canarytoken.
 
-### ЛВ5 · Поле-ловушка в публичных формах · низко
-- **Должно быть:** в формах регистрации, обратной связи и подписки есть скрытое поле, которое человек не видит и не заполняет. Заполнено — значит, бот: запрос тихо отклоняется и пишется в журнал. Дополнение к капче (П10), не замена.
-- **Как проверить:** агент: есть ли скрытое поле и проверка на сервере.
-- **Как исправить:** поле с обычным именем (`website`), скрытое через CSS (не `type="hidden"`), с `tabindex="-1"`, `autocomplete="off"` и `aria-hidden="true"`; сервер: поле не пустое → ответ «успешно», но ничего не делать.
-- **Источник:** Р.
+### ЛВ5 · A trap field in public forms · низко
+- **Must be:** sign-up, feedback and subscription forms have a hidden field that a human does not see and does not fill in. If it is filled in, it is a bot: the request is quietly rejected and written to the log. An addition to the captcha (П10), not a replacement.
+- **How to check:** agent: whether there is a hidden field and a check on the server.
+- **How to fix:** a field with an ordinary name (`website`), hidden via CSS (not `type="hidden"`), with `tabindex="-1"`, `autocomplete="off"` and `aria-hidden="true"`; server: the field is not empty → reply «успешно», but do nothing.
+- **Source:** Р.
