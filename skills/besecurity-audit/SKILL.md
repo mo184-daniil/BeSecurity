@@ -41,7 +41,7 @@ disable-model-invocation: true
 | 02 Ключи, 05 Ввод, 08 Лимиты, 09 Открытые адреса, 10 Заголовки, 11 Зависимости | — всегда | — |
 | 01 База | своя база: `supabase/`, `*.sql`, `prisma/`, Firebase, строка подключения в `.env.example`. База только за своим сервером (SQLAlchemy, SQLite, Postgres без Supabase, браузер в неё не ходит) — Б1, Б2, Б5, Б7 n/a, Б3 смотри через API (как П5), Б6 и Б8 проверяй | n/a |
 | 03 Вход и права | вход, API-роуты, Server Actions, Edge- и serverless-функции, админка | n/a |
-| 04 Оплата | Stripe, ЮKassa, CloudPayments, Robokassa, Т-Банк, Prodamus, Paddle, Lemon Squeezy, Telegram Stars, Crypto Pay, NOWPayments, переводы на кошелёк, вебхук платежей. Вместе с группой прочитай в [payments.md](../../knowledge/payments.md) раздел «Что общего у всех» и раздел своей платёжки | n/a, файл не открывай |
+| 04 Оплата | Stripe, ЮKassa, CloudPayments, Robokassa, Т-Банк, Prodamus, Paddle, Lemon Squeezy, Telegram Stars, Crypto Pay, NOWPayments, переводы на кошелёк, вебхук платежей. Вместе с группой прочитай в [payments.md](../../knowledge/payments.md) раздел «What all providers have in common» и раздел своей платёжки | n/a, файл не открывай |
 | 06 ИИ | вызовы ИИ-API: `openai`, `@anthropic-ai/sdk`, `@ai-sdk/*`, GigaChat, YandexGPT и т. п. | n/a, файл не открывай |
 | 07 Файлы | загрузка файлов: `type="file"`, `multer`, `formidable`, бакеты Storage | n/a |
 | 12 Сервер | `Dockerfile`, `docker-compose*.yml`, юниты systemd, конфиг nginx — по коду только С2 и С15 (порты и пароли в compose). Хостинг — платформа (Vercel, Netlify), а такие файлы лежат в репозитории — всё равно проверяй: важность на ступень ниже и совет «не используешь — удали» | «?» и ссылка на `besecurity-server` |
