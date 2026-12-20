@@ -37,7 +37,7 @@ TP_HOME = ('<!doctype html><html><head><title>TP</title><script src="/app.js"></
            '<link rel="stylesheet" href="https://fonts.alive.example/f.css">'
            '<link rel="icon" href="https://icons.deadvendor.example/i.png">'
            '</head><body>ok</body></html>')
-# Ответы заглушки DoH. Имена — в зарезервированной зоне .example: настоящий DNS их не знает и не спрашивается.
+# DoH stub responses. Names are in the reserved .example zone: real DNS does not know them and is not asked.
 DNS_RECORDS = {
     ("cdn.jsdelivr.net", "A"): [("A", "192.0.2.1")],
     ("unpkg.com", "A"): [("A", "192.0.2.2")],
@@ -77,7 +77,7 @@ REPORT_ONLY = {k: v for k, v in GOOD_HEADERS.items() if k != "Content-Security-P
 REPORT_ONLY.update({"X-Frame-Options": "DENY",
                     "Content-Security-Policy-Report-Only": "default-src 'self'; script-src 'self'"})
 
-# сайт: (адреса, ответ на остальные адреса)
+# site: (addresses, response to the other addresses)
 SITES = {
     "good": (good_routes(), NOT_FOUND),
     "bare": (good_routes(**{"/": (200, {"Content-Type": "text/html"}, "<html>plain</html>")}), NOT_FOUND),
@@ -99,30 +99,30 @@ SITES = {
         "/backup.zip": (200, {"Content-Type": "application/zip"}, "PK"),
         "/app.js.map": (200, {}, '{"version":3,"sources":["a.ts"]}'),
     }), NOT_FOUND),
-    # В5: отладочная страница 404 Django на любом адресе, консоль Werkzeug, Spring Actuator.
+    # В5: Django debug 404 page on any address, Werkzeug console, Spring Actuator.
     "debug": (good_routes(**{
         "/console": (200, {"Content-Type": "text/html"},
                      "<html><title>Console // Werkzeug Debugger</title><body>Interactive Console</body></html>"),
         "/actuator/env": (200, {"Content-Type": "application/json"}, '{"activeProfiles":[],"propertySources":[]}'),
     }), (404, {"Content-Type": "text/html"}, DJANGO_404)),
-    # В15: /graphql отдаёт схему (только с apollo-require-preflight и запросом __schema), /api/graphql — закрыт.
+    # В15: /graphql serves the schema (only with apollo-require-preflight and a __schema query), /api/graphql is closed.
     "graphql": (good_routes(**{
         "/graphql": graphql_answer,
         "/api/graphql": (400, {"Content-Type": "application/json"},
                          '{"errors":[{"message":"GraphQL introspection is not allowed"}]}'),
     }), NOT_FOUND),
-    # З8: главная ставит куку с Cache-Control: public, /api/ отдаёт куку из кэша CDN.
+    # З8: the home page sets a cookie with Cache-Control: public, /api/ serves the cookie from the CDN cache.
     "cache": (good_routes(**{
         "/": (200, {**GOOD_HEADERS, "Set-Cookie": "ab=1; Path=/; Secure; SameSite=Lax",
                     "Cache-Control": "public, max-age=600"}, HOME),
         "/api/": (200, {"Content-Type": "application/json", "CF-Cache-Status": "HIT",
                         "Set-Cookie": "sid=s1; Path=/; Secure; HttpOnly; SameSite=Lax"}, "{}"),
     }), NOT_FOUND),
-    # З10: чужие скрипты; живы ли домены — спрашивает заглушку DoH (DNS_RECORDS).
+    # З10: third-party scripts; whether the domains are alive is asked of the DoH stub (DNS_RECORDS).
     "thirdparty": (good_routes(**{"/": (200, GOOD_HEADERS, TP_HOME)}), NOT_FOUND),
 }
 
-# прогон: (сайт, флаги[, окружение]); «{doh}» заменяется адресом заглушки DoH
+# run: (site, flags[, environment]); «{doh}» is replaced with the DoH stub address
 RUNS = {
     "good": ("good", ()),
     "good_short": ("good", ("--short",)),
@@ -174,7 +174,7 @@ class SiteChecks(unittest.TestCase):
         self.assertIn("(локально, http)", r.out)
 
     def test_local_skips_prod_only_steps_without_dns(self):
-        # Локально: сертификат, чужой Host, почта, срок домена и CNAME не проверяются — и ни одного запроса к DoH/RDAP.
+        # Locally: certificate, foreign Host, mail, domain expiry and CNAME are not checked - and no requests to DoH/RDAP.
         r = self.runs["good"]
         for item in ("З9", "А10", "ДП1", "ДП2", "ДП5", "ДП6", "А9"):
             self.assertEqual(r.signs(item), [], f"{item} локально не проверяется\n{r}")
@@ -188,13 +188,13 @@ class SiteChecks(unittest.TestCase):
         self.assertEqual(r.marks, [], r)
         self.assertEqual(r.totals, self.runs["good"].totals, r)
         steps = re.findall(r"· \[(\d+)/(\d+)\]", r.out)
-        self.assertTrue(steps and all(n == t for n, t in steps[-1:]), r)  # прогресс дошёл до последнего шага
-        self.assertFalse(re.search(r"(?m)^\s+· \[\D", r.out), r)        # строки «·» по пунктам скрыты
-        self.assertNotIn("\n      ", r.out)                              # и заметки тоже
+        self.assertTrue(steps and all(n == t for n, t in steps[-1:]), r)  # progress reached the last step
+        self.assertFalse(re.search(r"(?m)^\s+· \[\D", r.out), r)        # the «·» lines per item are hidden
+        self.assertNotIn("\n      ", r.out)                              # and notes too
 
     def test_no_security_headers(self):
         r = self.runs["bare"]
-        self.assertEqual(r.code, 1, r)  # есть ✗ — код 1
+        self.assertEqual(r.code, 1, r)  # there is a ✗ - code 1
         self.assertTrue(r.has("✗", "З2", "X-Content-Type-Options: НЕТ"), r)
         self.assertTrue(r.has("✗", "З2", "защиты от встраивания нет"), r)
         self.assertTrue(r.has("!", "З2", "Referrer-Policy: НЕТ"), r)
@@ -224,25 +224,25 @@ class SiteChecks(unittest.TestCase):
     def test_same_host_redirect_is_followed(self):
         r = self.runs["same_host"]
         self.assertEqual(r.code, 0, r)
-        self.assertEqual(r.signs("З3"), ["✓"], r)  # заголовки взяты с /ru/, а не с ответа-переадресации
-        self.assertEqual(r.signs("К4"), ["✓"], r)  # /app.js найден относительно /ru/
+        self.assertEqual(r.signs("З3"), ["✓"], r)  # headers are taken from /ru/, not from the redirect response
+        self.assertEqual(r.signs("К4"), ["✓"], r)  # /app.js was found relative to /ru/
 
     def test_open_git_and_env_are_holes(self):
         r = self.runs["leaky"]
         self.assertEqual(r.code, 1, r)
         self.assertTrue(r.has("✗", "А2", "/.git/HEAD"), r)
         self.assertTrue(r.has("✗", "А1", "/.env "), r)
-        self.assertEqual(r.signs("А1").count("✗"), 1, r)  # /.env.local и др. отвечают 404 — ✓
+        self.assertEqual(r.signs("А1").count("✗"), 1, r)  # /.env.local and others answer 404 - ✓
 
     def test_spa_fallback_is_not_a_leak(self):
-        # SPA отдаёт свою страницу с кодом 200 на любой адрес: это не утечка /.env, а «!» по А4.
+        # An SPA serves its page with code 200 on any address: this is not a /.env leak but a «!» for А4.
         r = self.runs["spa"]
         self.assertEqual(r.totals["✗"], 0, r)
         self.assertEqual(r.signs("А4"), ["!"], r)
 
     def test_one_hanging_address_is_question(self):
         r = self.runs["one_hang"]
-        self.assertEqual(r.code, 0, r)  # один зависший адрес — «?», но не прерывание
+        self.assertEqual(r.code, 0, r)  # one hung address is «?», but not an interruption
         self.assertTrue(r.has("?", "А2", "/.git/HEAD → нет ответа"), r)
         self.assertNotIn("проверка домена прервана", r.out)
 
@@ -252,15 +252,15 @@ class SiteChecks(unittest.TestCase):
         self.assertTrue(r.has("?", "А1", "/.env → нет ответа"), r)
         self.assertTrue(r.has("?", "—", "проверка домена прервана: 3 запроса подряд без ответа"), r)
         self.assertEqual(r.totals["✗"], 0, r)
-        self.assertGreater(r.totals["?"], 5, r)  # каждый непроверенный пункт — отдельный «?»
-        # Шаги DNS и RDAP от сайта не зависят: после прерывания они всё равно идут (локально — пропуск с заметкой).
+        self.assertGreater(r.totals["?"], 5, r)  # each unchecked item is a separate «?»
+        # DNS and RDAP steps do not depend on the site: after an interruption they still run (locally - skipped with a note).
         tail = r.out.split("проверка домена прервана", 1)[1]
         self.assertIn("DNS и RDAP проверяю дальше", tail)
         self.assertIn("висячие CNAME поддоменов", tail)
-        self.assertNotIn("ДП1", re.search(r"Не проверено[^\n]*", tail).group(0), r)  # их «?» не насчитали
+        self.assertNotIn("ДП1", re.search(r"Не проверено[^\n]*", tail).group(0), r)  # their «?» were not counted
 
     def test_workers_do_not_change_output(self):
-        # Параллельные запросы и строго по одному (--workers 1) дают один и тот же вывод.
+        # Parallel requests and strictly one by one (--workers 1) give the same output.
         one, four = self.runs["workers1"], self.runs["workers4"]
         self.assertEqual(one.code, 1, one)
         self.assertEqual(one.out, four.out)
@@ -274,21 +274,21 @@ class SiteChecks(unittest.TestCase):
         self.assertEqual(r.code, 2, r)
 
     def test_bad_service_urls_exit_2(self):
-        # DoH и RDAP в интернете — только по https; по http — лишь локальная заглушка.
+        # DoH and RDAP on the internet - only over https; over http - only a local stub.
         self.assertEqual(run_check_site("127.0.0.1:1", "--doh", "dns.example").code, 2)
         self.assertEqual(run_check_site("127.0.0.1:1", "--rdap", "http://rdap.example").code, 2)
 
     def test_debug_pages_found(self):
         r = self.runs["debug"]
-        self.assertEqual(r.signs("В5"), ["!"], r)  # локально режим отладки — «!», в бою — ✗ (см. Domain-тесты)
+        self.assertEqual(r.signs("В5"), ["!"], r)  # locally debug mode is «!», in production ✗ (see Domain tests)
         for text in ("Django DEBUG = True", "/console", "/actuator/env", "локально это нормально"):
             self.assertTrue(r.has("!", "В5", text), f"{text}\n{r}")
-        self.assertFalse(r.has("!", "В5", "/server-status"), r)  # 404 с той же страницей Django — не server-status
+        self.assertFalse(r.has("!", "В5", "/server-status"), r)  # a 404 with the same Django page is not server-status
 
     def test_graphql_introspection_open(self):
         r = self.runs["graphql"]
         self.assertEqual(r.signs("В15"), ["!"], r)
-        self.assertTrue(r.has("!", "В15", "схема открыта на /graphql —"), r)  # /api/graphql закрыт: его в списке нет
+        self.assertTrue(r.has("!", "В15", "схема открыта на /graphql —"), r)  # /api/graphql is closed: it is not in the list
         self.assertEqual(r.totals["✗"], 0, r)
 
     def test_cookie_from_cdn_cache_is_hole(self):
@@ -303,7 +303,7 @@ class SiteChecks(unittest.TestCase):
         self.assertTrue(r.has("✗", "З10", "cdn.polyfill.io — через этот домен раздавали вредоносный код"), r)
         self.assertTrue(r.has("✗", "З10", "widget.deadvendor.example: домена deadvendor.example нет в DNS — его можно "
                                           "купить"), r)
-        self.assertTrue(r.has("!", "З10", "без integrity (SRI): cdn.jsdelivr.net —"), r)  # unpkg с integrity — нет
+        self.assertTrue(r.has("!", "З10", "без integrity (SRI): cdn.jsdelivr.net —"), r)  # unpkg with integrity - no
         self.assertTrue(r.has("!", "З10", "gone.alive.example: такого адреса нет в DNS (домен alive.example жив)"), r)
         self.assertFalse(any("icons.deadvendor" in t or "stats.alive" in t or "fonts.alive" in t
                              for s, i, t in r.marks if i == "З10" and s != "✓"), r)
@@ -311,13 +311,13 @@ class SiteChecks(unittest.TestCase):
 
     def test_third_party_same_with_one_worker_and_env(self):
         base = self.runs["thirdparty"]
-        self.assertEqual(self.runs["thirdparty_w1"].out, base.out)  # --workers 1 — тот же вывод
-        self.assertEqual(self.runs["thirdparty_env"].marks, base.marks)  # BESECURITY_DOH вместо --doh
+        self.assertEqual(self.runs["thirdparty_w1"].out, base.out)  # --workers 1 - the same output
+        self.assertEqual(self.runs["thirdparty_env"].marks, base.marks)  # BESECURITY_DOH instead of --doh
 
     def test_no_dns_flag(self):
         r = self.runs["thirdparty_nodns"]
-        self.assertNotIn("к DNS и RDAP", r.out)  # ни одного запроса к DoH
-        self.assertTrue(r.has("✗", "З10", "cdn.polyfill.io"), r)  # список плохих доменов и SRI — без DNS
+        self.assertNotIn("к DNS и RDAP", r.out)  # no requests to DoH
+        self.assertTrue(r.has("✗", "З10", "cdn.polyfill.io"), r)  # the bad domain list and SRI - without DNS
         self.assertTrue(r.has("!", "З10", "cdn.jsdelivr.net"), r)
         self.assertFalse(r.has("✗", "З10", "deadvendor"), r)
         self.assertIn("--no-dns: живы ли домены чужих скриптов, не проверяю", r.out)
