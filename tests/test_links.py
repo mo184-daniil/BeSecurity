@@ -14,7 +14,7 @@ class MarkdownLinks(unittest.TestCase):
         self.assertEqual(secbad, [], "ссылки на несуществующие разделы (файл, цель, раздел)")
 
     def test_checker_finds_broken_links(self):
-        # Сам проверяльщик должен ловить ошибки, иначе первый тест ничего не значит.
+        # The checker itself must catch errors, otherwise the first test means nothing.
         good = "\n".join([
             "# Цель", "## 1. Первый", "## 2. Второй", "### 2.5 Подраздел", "## Зависимости",
             "### Где можно атаковать: localhost и staging", "## Этап 0 · скрипты",
