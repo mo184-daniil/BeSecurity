@@ -1,197 +1,197 @@
-# 4. Оплата и бизнес-логика (О1–О23)
+# 4. Payments and business logic (О1–О23)
 
-> n/a, пока продукт бесплатный (О8 и О22 — и для бесплатных кредитов и лимитов). Все активные проверки — только на localhost или staging и только в тестовом режиме платёжки. Telegram-бот с цифровыми товарами продаёт за Stars: «оплачено» ставится только по апдейту `successful_payment` на сервере, а не по событию в Mini App. Особенности ЮKassa, CloudPayments, Robokassa, Stripe, Paddle, Stars и крипты — [payments.md](../payments.md), раздел своей платёжки. Проверка только оплаты, без остального чек-листа, — скилл `besecurity-payments`. Актуально на 15.12.2026. Оглавление — [INDEX.md](INDEX.md).
+> n/a while the product is free (О8 and О22 apply to free credits and limits too). All active checks — only on localhost or staging and only in the provider's test mode. A Telegram bot with digital goods sells for Stars: "paid" is set only by the `successful_payment` update on the server, not by an event in the Mini App. Specifics of ЮKassa, CloudPayments, Robokassa, Stripe, Paddle, Stars and crypto — [payments.md](../payments.md), the section of your provider. To check only payments, without the rest of the checklist — the `besecurity-payments` skill. Current as of 15.12.2026. Table of contents — [INDEX.md](INDEX.md).
 
-### О1 · Цену считает сервер · критично
-- **Должно быть:** цену, сумму и количество считает сервер по своему каталогу. Из браузера приходит только ID товара или тарифа.
-- **Как проверить:** агент: откуда берётся сумма при создании платежа. Staging: поменять цену в запросе через DevTools → сервер считает свою.
-- **Как исправить:** сумму брать из своей таблицы тарифов по ID; поле цены из запроса игнорировать.
-- **Источник:** 12·4, 27·19.
+### О1 · The server calculates the price · критично
+- **Must be:** the server calculates the price, amount and quantity from its own catalog. Only the product or plan ID comes from the browser.
+- **How to check:** agent: where the amount comes from when a payment is created. Staging: change the price in the request through DevTools → the server calculates its own.
+- **How to fix:** take the amount from your own plans table by ID; ignore the price field from the request.
+- **Source:** 12·4, 27·19.
 
-### О2 · Границы количества, суммы и скидки · высоко
-- **Должно быть:** нет «−1 штуки», нуля, дробей и переполнения — и в заказе, и в **списании**: «потратить −1000 минут» прибавит 1000.
-- **Как проверить:** агент: валидация в заказе и у каждого списания (`balance - :n where balance >= :n` пропускает отрицательное `n`). Staging: заказать и потратить −1, 0 и 0,5 → отказ.
-- **Как исправить:** схема на сервере: целое число, минимум 1, разумный максимум; скидка не больше суммы.
-- **Источник:** 12·4.
+### О2 · Limits on quantity, amount and discount · высоко
+- **Must be:** no "−1 item", zero, fractions or overflow — both in the order and in **spending**: "spend −1000 minutes" adds 1000.
+- **How to check:** agent: validation in the order and at every deduction (`balance - :n where balance >= :n` lets a negative `n` through). Staging: order and spend −1, 0 and 0,5 → refused.
+- **How to fix:** a schema on the server: an integer, minimum 1, a reasonable maximum; the discount is not more than the amount.
+- **Source:** 12·4.
 
-### О3 · «Оплачено» ставит только сервер · критично
-- **Должно быть:** статус меняется только после проверки вебхука или запроса к API платёжки. Страница «оплата прошла» сама ничего не включает.
-- **Как проверить:** агент: кто пишет статус оплаты. Staging: открыть страницу успеха без оплаты → тариф не меняется.
-- **Как исправить:** включать доступ только в обработчике проверенного вебхука (О4) или после серверного запроса статуса.
-- **Источник:** 12·5, Р.
+### О3 · Only the server sets "paid" · критично
+- **Must be:** the status changes only after the webhook is verified or after a request to the provider's API. The "payment succeeded" page does not turn anything on by itself.
+- **How to check:** agent: who writes the payment status. Staging: open the success page without paying → the plan does not change.
+- **How to fix:** turn on access only in the handler of a verified webhook (О4) or after a server-side status request.
+- **Source:** 12·5, Р.
 
-### О4 · Вебхук оплаты проверяет подпись · критично
-- **Должно быть:** подпись проверяется по сырому телу запроса до любых действий. Нет подписи, она неверна или секрет не задан в настройках — отказ, а не «пропустить». У ЮKassa подписи нет вовсе — вместо неё запрос статуса через API (О11). Как подписывает твоя платёжка — [payments.md](../payments.md).
-- **Как проверить:**
-  - Агент показывает код проверки: тело сырое, а не собранное заново из JSON; сравнение постоянного времени (`timingSafeEqual`, `compare_digest`), а не `==`; есть допуск по времени, если платёжка его даёт.
-  - ✗ и такое: `if (secret && …)` или `try/except`, при которых без секрета или при ошибке событие проходит; проверка только по IP или секретному адресу.
-  - Staging: POST в вебхук без подписи и с неверной подписью → 400 или 401.
-- **Как исправить:** официальная библиотека платёжки для проверки подписи; тело читать сырым (до разбора JSON); секрет не задан — сервис не запускается или вебхук отвечает 5xx; при сомнении — перезапросить статус платежа через API.
-- **Источник:** 20·16, 27·19, Р — [payments.md](../payments.md), документация платёжек.
+### О4 · The payment webhook verifies the signature · критично
+- **Must be:** the signature is checked against the raw request body before any action. No signature, a wrong one, or the secret not set in the settings — refuse, not "skip". ЮKassa has no signature at all — instead, a status request through the API (О11). How your provider signs — [payments.md](../payments.md).
+- **How to check:**
+  - The agent shows the verification code: the body is raw, not rebuilt from JSON; a constant-time comparison (`timingSafeEqual`, `compare_digest`), not `==`; there is a time tolerance if the provider offers one.
+  - ✗ this too: `if (secret && …)` or `try/except` that let the event through without a secret or on an error; a check only by IP or by a secret address.
+  - Staging: POST to the webhook without a signature and with a wrong signature → 400 or 401.
+- **How to fix:** the provider's official library for signature verification; read the body raw (before JSON parsing); secret not set — the service does not start or the webhook answers 5xx; when in doubt — request the payment status again through the API.
+- **Source:** 20·16, 27·19, Р — [payments.md](../payments.md), the providers' documentation.
 
-### О5 · Повтор события не начисляет второй раз · высоко
-- **Должно быть:** один платёж начисляет один раз, сколько бы событий о нём ни пришло: повтор того же события, два разных события об одном платеже, вебхук и страница успеха одновременно.
-- **Как проверить:**
-  - Агент: уникальный индекс по ID платежа **в базе**, а не проверка «уже есть?» в коде перед записью; ключ взят из проверенных данных (О11), а не из тела неподписанного вебхука.
-  - Два пути выдачи (вебхук и `/success`, вебхук и фоновая сверка) пользуются одной функцией и одним ключом.
-  - Staging: отправить одно тестовое событие дважды и 10 раз одновременно → начислено один раз.
-- **Как исправить:** уникальный индекс по паре «платёжка + ID платежа»; вставка в журнал и начисление — в одной транзакции (О13); конфликт индекса = «уже обработано», ответить успехом.
-- **Источник:** Р — [Stripe: повторы событий](https://docs.stripe.com/webhooks).
+### О5 · A repeated event does not credit a second time · высоко
+- **Must be:** one payment credits once, however many events about it arrive: a repeat of the same event, two different events about one payment, the webhook and the success page at the same time.
+- **How to check:**
+  - Agent: a unique index on the payment ID **in the database**, not an "already there?" check in code before writing; the key is taken from verified data (О11), not from the body of an unsigned webhook.
+  - The two granting paths (webhook and `/success`, webhook and background reconciliation) use one function and one key.
+  - Staging: send one test event twice and 10 times at once → credited once.
+- **How to fix:** a unique index on the pair "provider + payment ID"; inserting into the journal and crediting — in one transaction (О13); an index conflict = "already processed", answer with success.
+- **Source:** Р — [Stripe: event retries](https://docs.stripe.com/webhooks).
 
-### О6 · Промокод и пробный период нельзя применить дважды · высоко
-- **Должно быть:** в том числе параллельными запросами.
-- **Как проверить:** агент: блокировка или уникальный индекс. Staging: 20 запросов на один промокод, 10 из них одновременно → сработал один.
-- **Как исправить:** уникальный индекс «пользователь + промокод» или транзакция с блокировкой строки.
-- **Источник:** 12·6.
+### О6 · A promo code and a trial period cannot be applied twice · высоко
+- **Must be:** including by parallel requests.
+- **How to check:** agent: a lock or a unique index. Staging: 20 requests for one promo code, 10 of them at once → one worked.
+- **How to fix:** a unique index "user + promo code" or a transaction with a row lock.
+- **Source:** 12·6.
 
-### О7 · Оплаты сходятся с кабинетом платёжки · средне
-- **Должно быть:** оплаты в приложении и в кабинете совпадают в обе стороны. Лишняя «оплата» в базе — признак поддельного вебхука; лишняя в кабинете — человек заплатил и ничего не получил. Сверяются сумма и ID, а не только количество.
-- **Как проверить:** человек: сверка за неделю, потом раз в месяц. Лучше — фоновая задача раз в сутки: список платежей через API платёжки против своего журнала.
-- **Как исправить:** найти расхождение, проверить О3–О5, О11, О13. Платёжка повторяет события недолго (см. [payments.md](../payments.md)) — без сверки потерянное не вернётся.
-- **Источник:** Р.
+### О7 · Payments match the provider's dashboard · средне
+- **Must be:** payments in the app and in the dashboard match both ways. An extra "payment" in the database is a sign of a forged webhook; an extra one in the dashboard — a person paid and got nothing. The amount and ID are compared, not only the count.
+- **How to check:** the person: reconcile the past week, then once a month. Better — a background job once a day: the list of payments through the provider's API against your own journal.
+- **How to fix:** find the mismatch, check О3–О5, О11, О13. The provider repeats events only for a short time (see [payments.md](../payments.md)) — without reconciliation, what was lost will not come back.
+- **Source:** Р.
 
-### О8 · Баланс, кредиты и лимиты списываются одной операцией · высоко
-- **Должно быть:** «проверить остаток» и «списать» — один запрос к базе. 20 одновременных запросов при балансе 1 дают одно действие. Это касается ИИ-кредитов, бесплатных лимитов, вывода денег, подарочных кодов, голосов и счётчиков попыток кода (П20); промокоды — О6.
-- **Как проверить:**
-  - Агент ищет схему «прочитать баланс → `if (balance > 0)` → работа → записать `balance - 1`».
-  - В Supabase — списание из браузера или двумя запросами; нет уникального индекса там, где действие разрешено один раз.
-  - Staging: 20 параллельных «потратить кредит» тестовым аккаунтом с балансом 1 → прошёл один.
-- **Как исправить:**
-  - `update users set credits = credits - 1 where id = $1 and credits >= 1 returning credits`; пустой ответ — отказ. В Supabase — то же в функции Postgres (RPC).
-  - Или `select … for update` в транзакции; уникальные индексы; ключи идемпотентности (О5).
-- **Источник:** ACS: exploiting-race-condition-vulnerabilities, testing-for-business-logic-vulnerabilities.
+### О8 · Balance, credits and limits are deducted in one operation · высоко
+- **Must be:** "check the remainder" and "deduct" are one database query. 20 simultaneous requests with a balance of 1 give one action. This applies to AI credits, free limits, money withdrawals, gift codes, votes and code attempt counters (П20); promo codes — О6.
+- **How to check:**
+  - The agent looks for the pattern "read the balance → `if (balance > 0)` → work → write `balance - 1`".
+  - In Supabase — a deduction from the browser or in two queries; no unique index where an action is allowed once.
+  - Staging: 20 parallel "spend a credit" requests from a test account with a balance of 1 → one went through.
+- **How to fix:**
+  - `update users set credits = credits - 1 where id = $1 and credits >= 1 returning credits`; an empty response — refuse. In Supabase — the same in a Postgres function (RPC).
+  - Or `select … for update` in a transaction; unique indexes; idempotency keys (О5).
+- **Source:** ACS: exploiting-race-condition-vulnerabilities, testing-for-business-logic-vulnerabilities.
 
-### О9 · Возврат, спор и отмена забирают доступ и бонусы · высоко
-- **Должно быть:** при возврате денег, споре (чарджбэке), отмене или понижении подписки снимаются доступ, кредиты, баллы и реферальные бонусы. Кредиты уже потрачены — баланс уходит в минус (долг), а не останавливается на нуле, и с минусом ничего купить за баланс нельзя. Частичный возврат снимает часть. Реферальная награда начисляется только после оплаты приглашённого и не самому себе.
-- **Как проверить:**
-  - Агент: вебхук обрабатывает только успешную оплату. Stripe-события `charge.refunded`, `charge.dispute.created`, `customer.subscription.deleted`, `customer.subscription.updated`, ЮKassa `refund.succeeded`, CloudPayments Refund и Cancel, Paddle `adjustment.*` он не обрабатывает — ✗.
-  - `max(0, balance - amount)` при возврате: потратил кредиты, вернул деньги через банк — товар бесплатный.
-  - Сумма возврата не читается (частичный снимает всё) или «0» путается с «не указана»; возврат по неизвестному платежу молча пропадает.
-  - Бот за Stars не обрабатывает служебное сообщение `refunded_payment`. Бонус начисляется при регистрации приглашённого.
-- **Как исправить:** обработать эти события и снять права той же транзакцией, что пишет возврат в журнал; возврат тоже уникален по ID (О5). Минус разрешить, траты при минусе — запретить. Возврат по неизвестному платежу — сигнал (О19). Возврат Stars, сделанный самим ботом (`refundStarPayment`), тоже снимает доступ. Бонус — в обработчике проверенной оплаты, с откатом при возврате.
-- **Источник:** ACS: testing-for-business-logic-vulnerabilities; [Stripe: типы событий](https://docs.stripe.com/api/events/types), [Telegram Bot API](https://core.telegram.org/bots/api#refundstarpayment); Р.
+### О9 · A refund, dispute and cancellation take away access and bonuses · высоко
+- **Must be:** on a money refund, a dispute (chargeback), cancellation or downgrade of a subscription, access, credits, points and referral bonuses are removed. If the credits are already spent, the balance goes negative (a debt), it does not stop at zero, and with a negative balance nothing can be bought with the balance. A partial refund removes a part. The referral reward is credited only after the invited person pays, and not to yourself.
+- **How to check:**
+  - Agent: the webhook handles only a successful payment. Stripe events `charge.refunded`, `charge.dispute.created`, `customer.subscription.deleted`, `customer.subscription.updated`, ЮKassa `refund.succeeded`, CloudPayments Refund and Cancel, Paddle `adjustment.*` it does not handle — ✗.
+  - `max(0, balance - amount)` on a refund: spent the credits, got the money back through the bank — the goods are free.
+  - The refund amount is not read (a partial refund removes everything) or "0" is confused with "not specified"; a refund for an unknown payment silently disappears.
+  - A bot selling for Stars does not handle the service message `refunded_payment`. The bonus is credited when the invited person signs up.
+- **How to fix:** handle these events and remove the rights in the same transaction that writes the refund to the journal; a refund is also unique by ID (О5). Allow a negative balance, forbid spending while negative. A refund for an unknown payment — an alert (О19). A Stars refund made by the bot itself (`refundStarPayment`) also removes access. The bonus — in the handler of a verified payment, with a rollback on refund.
+- **Source:** ACS: testing-for-business-logic-vulnerabilities; [Stripe: event types](https://docs.stripe.com/api/events/types), [Telegram Bot API](https://core.telegram.org/bots/api#refundstarpayment); Р.
 
-### О10 · Подтверждение оплаты сверяется с заказом · высоко
-- **Должно быть:** перед выдачей сервер сверяет проверенные данные платежа со **своим** заказом: сумма и валюта равны; магазин (счёт) — твой; заказ и пользователь — те, кому выдаём (О14); статус — деньги списаны, а не заморожены. Один купон на заказ, если иное не задумано.
-- **Как проверить:**
-  - Агент: доступ выдаётся без проверки суммы, валюты и статуса (`amount_total`, `currency`, `payment_status`, `OutSum`, `Amount`); номер заказа берётся из адреса страницы успеха (`/success?order=`).
-  - Валюта не сверяется: 100 рублей и 100 долларов — одно число. Копейки и рубли перепутаны. Деньги во `float`.
-  - Выдача по «замороженным» деньгам: ЮKassa `waiting_for_capture`, `AUTHORIZED` — их ещё можно отменить.
-  - Несколько купонов в одном запросе (`?coupon=A&coupon=B`).
-  - Stripe: `checkout.session.completed` приходит и при отложенных способах оплаты — со статусом `unpaid`.
-- **Как исправить:** выдача только из вебхука по сверенным полям; суммы — целые копейки или десятичный тип. Не совпало — не выдавать и сигнал (О19). В Stripe — когда `payment_status` не `unpaid`, а для отложенных способов — по событию `checkout.session.async_payment_succeeded`. Страница успеха только показывает статус.
-- **Источник:** ACS: testing-for-business-logic-vulnerabilities, performing-http-parameter-pollution-attack; [Stripe: выдача заказа](https://docs.stripe.com/checkout/fulfillment); [OWASP WSTG: валюта](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality).
+### О10 · The payment confirmation is checked against the order · высоко
+- **Must be:** before granting, the server compares the verified payment data with **its own** order: the amount and currency are equal; the shop (account) is yours; the order and the user are the ones we grant to (О14); the status — the money is charged, not held. One coupon per order, unless intended otherwise.
+- **How to check:**
+  - Agent: access is granted without checking the amount, currency and status (`amount_total`, `currency`, `payment_status`, `OutSum`, `Amount`); the order number is taken from the success page address (`/success?order=`).
+  - The currency is not checked: 100 rubles and 100 dollars are the same number. Kopecks and rubles are mixed up. Money in a `float`.
+  - Granting on "held" money: ЮKassa `waiting_for_capture`, `AUTHORIZED` — these can still be canceled.
+  - Several coupons in one request (`?coupon=A&coupon=B`).
+  - Stripe: `checkout.session.completed` also arrives for delayed payment methods — with the status `unpaid`.
+- **How to fix:** grant only from the webhook, by the checked fields; amounts — integer kopecks or a decimal type. Did not match — do not grant, and an alert (О19). In Stripe — when `payment_status` is not `unpaid`, and for delayed methods — on the `checkout.session.async_payment_succeeded` event. The success page only shows the status.
+- **Source:** ACS: testing-for-business-logic-vulnerabilities, performing-http-parameter-pollution-attack; [Stripe: order fulfillment](https://docs.stripe.com/checkout/fulfillment); [OWASP WSTG: currency](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality).
 
-### О11 · ID платежа из вебхука без подписи проверяется · критично · если уведомления не подписаны (ЮKassa)
-- **Должно быть:** сервер берёт из уведомления только ID, проверяет его формат, спрашивает платёж через API и работает **только с ответом**. Иначе один настоящий платёж начисляют много раз: `<id>#1`, `<id>?x=1`, `../payments/<id>` открывают в API тот же платёж, а в журнале это разные номера, и защита от повтора (О5) их пропускает. То же с возвратом: поддельное `refund.succeeded` с чужим ID снимет у человека купленное.
-- **Как проверить:**
-  - Агент: ID из тела подставляется в адрес (`f"/payments/{id}"`, `` `/payments/${id}` ``) без проверки формата; ключ журнала или заказ берутся из тела уведомления, а не из ответа API; событие возврата проводится без запроса к API.
-  - Staging (платёжка — заглушка): один оплаченный платёж и ID с хвостами `#1`, `%23`, `?a=1`, `/`, `../payments/<id>`, пробелом, другим регистром → начислено один раз.
-- **Как исправить:** формат — строгая маска на всю строку (`fullmatch`, `^[0-9A-Za-z-]{1,64}$`), остальное — 400; `id` в ответе API равен запрошенному, иначе отказ; ключ журнала, сумма, валюта, статус и номер заказа — только из ответа. Лимит на этот адрес — О20.
-- **Источник:** Р — [ЮKassa: уведомления](https://yookassa.ru/developers/using-api/webhooks).
+### О11 · The payment ID from an unsigned webhook is verified · критично · if notifications are not signed (ЮKassa)
+- **Must be:** the server takes only the ID from the notification, checks its format, requests the payment through the API and works **only with the response**. Otherwise one real payment is credited many times: `<id>#1`, `<id>?x=1`, `../payments/<id>` open the same payment in the API, but in the journal they are different numbers, and the repeat protection (О5) lets them through. The same with a refund: a forged `refund.succeeded` with someone else's ID takes away what a person bought.
+- **How to check:**
+  - Agent: the ID from the body is put into the address (`f"/payments/{id}"`, `` `/payments/${id}` ``) without a format check; the journal key or the order is taken from the notification body, not from the API response; a refund event is processed without a request to the API.
+  - Staging (the provider is a stub): one paid payment and the ID with the tails `#1`, `%23`, `?a=1`, `/`, `../payments/<id>`, a space, a different case → credited once.
+- **How to fix:** the format — a strict mask on the whole string (`fullmatch`, `^[0-9A-Za-z-]{1,64}$`), anything else — 400; the `id` in the API response equals the requested one, otherwise refuse; the journal key, amount, currency, status and order number — only from the response. A limit on this address — О20.
+- **Source:** Р — [ЮKassa: notifications](https://yookassa.ru/developers/using-api/webhooks).
 
-### О12 · Тестовая оплата не выдаёт настоящий товар · критично
-- **Должно быть:** боевой сервер не принимает платежи тестового режима: тестовой картой платят бесплатно. Ключи, секреты вебхуков и пароли теста и боя разные и не смешаны; учебных путей («оплатить без денег») в боевой сборке нет.
-- **Как проверить:**
-  - Агент: признак теста не читается — Stripe `livemode`, ЮKassa `test`, CloudPayments `TestMode`, Robokassa `IsTest`, тестовая сеть у крипты.
-  - Ищи `sandbox`, `test_mode`, `mock`, `fake`, `dev-pay`, `skip_payment`, `BYPASS`, `grant`: роуты и флаги, которые дают оплату без денег, и то, чем они выключены.
-  - Флаг «песочница» по умолчанию включён, если переменная не задана, — ✗.
-  - Человек: в настройках боевого сервера — только боевые ключи.
-- **Как исправить:** в бою событие с признаком теста — отказ и сигнал; режим берётся из одной переменной, неизвестное значение — сервис не стартует; учебные роуты не собираются в бой, а не «скрыты».
-- **Источник:** [Stripe: livemode](https://docs.stripe.com/api/events/object), [OWASP WSTG: тестовые карты в бою](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality); Р.
+### О12 · A test payment does not grant real goods · критично
+- **Must be:** the live server does not accept test-mode payments: with a test card you pay for free. Keys, webhook secrets and passwords for test and live are different and not mixed; there are no demo paths ("pay without money") in the live build.
+- **How to check:**
+  - Agent: the test flag is not read — Stripe `livemode`, ЮKassa `test`, CloudPayments `TestMode`, Robokassa `IsTest`, a test network for crypto.
+  - Look for `sandbox`, `test_mode`, `mock`, `fake`, `dev-pay`, `skip_payment`, `BYPASS`, `grant`: routes and flags that give a payment without money, and what turns them off.
+  - The "sandbox" flag is on by default if the variable is not set — ✗.
+  - The person: the live server's settings have only live keys.
+- **How to fix:** in live, an event with the test flag — refuse and an alert; the mode comes from one variable, an unknown value — the service does not start; demo routes are not built into live at all, not "hidden".
+- **Source:** [Stripe: livemode](https://docs.stripe.com/api/events/object), [OWASP WSTG: test cards in production](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality); Р.
 
-### О13 · Платёж и начисление — одна транзакция, сбой не теряется · высоко
-- **Должно быть:** запись «платёж обработан» и начисление либо прошли вместе, либо не прошли вообще. Сломалось на полпути — сервер отвечает ошибкой, и платёжка присылает событие ещё раз. Иначе человек заплатил и ничего не получил, а система считает платёж обработанным.
-- **Как проверить:**
-  - Агент: журнал и баланс пишутся разными `commit`; ответ `200`/`ok` стоит в `except`, `catch` или `finally`; письмо или вызов чужого API — внутри транзакции.
-  - `UPDATE` не проверяет, сколько строк изменил: пользователь удалён или перенесён — начисление «прошло» в никуда.
-  - Любая ошибка базы принимается за «уже обработано».
-  - Staging: обрыв базы между журналом и начислением → ответ 5xx, повтор начисляет ровно один раз.
-- **Как исправить:** одна транзакция: вставка в журнал → начисление → изменена ровно одна строка, иначе откат. Успех платёжке — только после фиксации. «Повтор» — только при конфликте уникального индекса и когда запись правда есть. Письма и чеки — после фиксации.
-- **Источник:** Р.
+### О13 · Payment and crediting — one transaction, a failure is not lost · высоко
+- **Must be:** the "payment processed" record and the crediting either went through together or did not go through at all. If it broke halfway, the server answers with an error, and the provider sends the event again. Otherwise a person paid and got nothing, while the system considers the payment processed.
+- **How to check:**
+  - Agent: the journal and the balance are written in different `commit`s; the `200`/`ok` response is in `except`, `catch` or `finally`; an email or a call to someone else's API — inside the transaction.
+  - `UPDATE` does not check how many rows it changed: the user is deleted or moved — the crediting "went through" into nowhere.
+  - Any database error is taken as "already processed".
+  - Staging: cut the database between the journal and the crediting → a 5xx response, the repeat credits exactly once.
+- **How to fix:** one transaction: insert into the journal → credit → exactly one row changed, otherwise rollback. Success to the provider — only after the commit. "Repeat" — only on a unique index conflict and when the record really exists. Emails and receipts — after the commit.
+- **Source:** Р.
 
-### О14 · Что и кому выдать, решает заказ на сервере · критично
-- **Должно быть:** до оплаты сервер создаёт у себя заказ (кто, что, сумма, валюта) и передаёт платёжке только его номер. Тариф, количество и получатель берутся из заказа или из купленных позиций в данных платёжки. Метки, которые ставит браузер или адрес ссылки, — просьба покупателя, а не факт.
-- **Как проверить:**
-  - Агент: выдаётся `plan`, `credits` или `quantity` из `metadata`, `customData`, `custom`, `Shp_*`, `client_reference_id`, которые собраны в браузере или стоят в ссылке. Заплатил за дешёвый тариф, метку поставил от дорогого — ✗.
-  - Корзину или тариф можно поменять после создания платежа; старый счёт по прошлой цене действует вечно.
-  - Количество у цены не ограничено: заплатил за два, получил один — или наоборот.
-  - Staging: оплатить тестовой картой дешёвый товар с меткой дорогого → выдан дешёвый.
-- **Как исправить:** платёж создаёт сервер и сам ставит метки; при выдаче сверить купленную позицию (`price.id`, количество) со своей таблицей тарифов. Заказ после создания платежа не меняется, новая корзина — новый заказ. Срок жизни счёта — часы, не месяцы.
-- **Источник:** [Stripe: параметры ссылок на оплату](https://docs.stripe.com/payment-links/url-parameters), [Paddle: customData](https://developer.paddle.com/build/transactions/custom-data), [OWASP WSTG: отложенный запрос](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality).
+### О14 · The order on the server decides what to grant and to whom · критично
+- **Must be:** before payment, the server creates an order on its side (who, what, amount, currency) and passes only its number to the provider. The plan, quantity and recipient are taken from the order or from the purchased line items in the provider's data. Labels set by the browser or the link address are the buyer's request, not a fact.
+- **How to check:**
+  - Agent: `plan`, `credits` or `quantity` is granted from `metadata`, `customData`, `custom`, `Shp_*`, `client_reference_id` that are assembled in the browser or sit in the link. Paid for the cheap plan, set the label of the expensive one — ✗.
+  - The cart or plan can be changed after the payment is created; an old invoice at the previous price is valid forever.
+  - The quantity per price is not limited: paid for two, got one — or the other way round.
+  - Staging: pay with a test card for a cheap product with the label of an expensive one → the cheap one is granted.
+- **How to fix:** the server creates the payment and sets the labels itself; when granting, compare the purchased line item (`price.id`, quantity) with your own plans table. The order does not change after the payment is created, a new cart — a new order. An invoice lives for hours, not months.
+- **Source:** [Stripe: payment link parameters](https://docs.stripe.com/payment-links/url-parameters), [Paddle: customData](https://developer.paddle.com/build/transactions/custom-data), [OWASP WSTG: delayed request](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality).
 
-### О15 · Недоплата, доплата и чужая монета не дают полный товар · высоко · если принимаешь крипту или переводы
-- **Должно быть:** товар выдаётся за полную сумму, в нужной монете и один раз на счёт. Недоплата, второй перевод на тот же адрес и перевод другой монетой идут в ручной разбор с сигналом (О19).
-- **Как проверить:**
-  - Агент: статус `finished` принимается без сравнения полученной суммы с нужной; `partially_paid` считается оплатой.
-  - Не смотрят `parent_payment_id` (NOWPayments): перевёл ещё доллар на старый адрес — пришло новое «готово» с тем же заказом, и заказ начислен целиком ещё раз.
-  - Жетон узнают по имени или символу, а не по адресу контракта; номер заказа из комментария перевода принимается без сверки суммы.
-- **Как исправить:** сверять монету, сеть, адрес контракта и полученную сумму; допуск на курс — явное число, а не «примерно»; счёт после первого зачисления закрыт. Подтверждений — не меньше, чем советует документация сети.
-- **Источник:** [NOWPayments API](https://documenter.getpostman.com/view/7907941/2s93JusNJt), [TON: приём жетонов](https://docs.ton.org/applications/payments/jettons).
+### О15 · Underpayment, an extra payment and another coin do not give the full goods · высоко · if you accept crypto or transfers
+- **Must be:** the goods are granted for the full amount, in the right coin and once per invoice. An underpayment, a second transfer to the same address and a transfer in another coin go to manual review with an alert (О19).
+- **How to check:**
+  - Agent: the status `finished` is accepted without comparing the received amount with the required one; `partially_paid` counts as payment.
+  - `parent_payment_id` (NOWPayments) is not looked at: sent one more dollar to the old address — a new "done" arrived with the same order, and the order was credited in full once more.
+  - A jetton is recognized by name or symbol, not by the contract address; the order number from the transfer comment is accepted without checking the amount.
+- **How to fix:** check the coin, network, contract address and received amount; the exchange rate tolerance is an explicit number, not "roughly"; the invoice is closed after the first credit. Confirmations — no fewer than the network's documentation advises.
+- **Source:** [NOWPayments API](https://documenter.getpostman.com/view/7907941/2s93JusNJt), [TON: accepting jettons](https://docs.ton.org/applications/payments/jettons).
 
-### О16 · Журнал платежей переживает удаление, перенос и откат · высоко
-- **Должно быть:** память о том, что платёж уже начислен, не пропадает, когда аккаунт удалили, перенесли в другую базу или страну, а базу подняли из копии. Пропала — повторное уведомление начислит старый платёж ещё раз. Перенос оборвался на середине — баланс всё равно ровно один.
-- **Как проверить:**
-  - Агент: `ON DELETE CASCADE` от пользователя к платежам; удаление или перенос аккаунта не переносит журнал; журнал живёт в Redis или кэше со сроком; чистка старых записей короче срока повторов платёжки.
-  - Баз или регионов несколько, а уникальный индекс у каждой свой. Номер удалённого пользователя достаётся новому (SQLite без `AUTOINCREMENT`).
-  - Перенос между базами — два отдельных `commit` без статуса переноса и задачи, которая доводит оборванное, — ✗: падение между ними оставляет два живых аккаунта с балансом.
-  - Staging: оплатить, удалить или перенести аккаунт, повторить то же событие → второго начисления нет. Остановить процесс между шагами переноса → тратить можно только одну копию.
-- **Как исправить:** платежи при удалении аккаунта обезличивать, а не стирать; перенос — вместе с журналом. Две базы одной транзакцией не связать, поэтому порядок такой: старый аккаунт заморозить (траты — отказ, вебхуку — 5xx) → скопировать → включить новый → старый обнулить; каждый шаг можно повторить, оборванное доводит фоновая задача. Второй замок: платёж старше срока повторов (обычно 1–3 дня) автоматически не начисляется, а уходит в сигнал. После подъёма базы из копии — сверка (О7) до включения вебхука.
-- **Источник:** Р.
+### О16 · The payment journal survives deletion, migration and rollback · высоко
+- **Must be:** the memory that a payment is already credited is not lost when the account is deleted, moved to another database or country, or the database is restored from a backup. If it is lost — a repeated notification credits the old payment again. If the migration broke off halfway, there is still exactly one balance.
+- **How to check:**
+  - Agent: `ON DELETE CASCADE` from the user to payments; deleting or moving an account does not move the journal; the journal lives in Redis or a cache with an expiry; cleanup of old records is shorter than the provider's retry period.
+  - There are several databases or regions, and each has its own unique index. A deleted user's ID goes to a new one (SQLite without `AUTOINCREMENT`).
+  - Migration between databases — two separate `commit`s without a migration status and a job that finishes an interrupted one — ✗: a crash between them leaves two live accounts with a balance.
+  - Staging: pay, delete or move the account, repeat the same event → no second credit. Stop the process between migration steps → only one copy can spend.
+- **How to fix:** when an account is deleted, anonymize its payments, do not erase them; migrate together with the journal. Two databases cannot be tied by one transaction, so the order is: freeze the old account (spending — refuse, the webhook — 5xx) → copy → turn on the new one → zero the old one; every step can be repeated, a background job finishes an interrupted one. The second lock: a payment older than the retry period (usually 1–3 days) is not credited automatically, it goes to an alert. After restoring the database from a backup — reconciliation (О7) before turning on the webhook.
+- **Source:** Р.
 
-### О17 · Возвраты, выплаты и ручные начисления — только у владельца · критично
-- **Должно быть:** вернуть деньги, вывести баланс и выдать кредиты руками может только владелец после проверки роли на сервере. Сумма возврата не больше оплаченной за вычетом уже возвращённого. У выплат — лимит и подтверждение человеком.
-- **Как проверить:**
-  - Агент: роуты и функции `refund`, `payout`, `withdraw`, `transfer`, `add_credits`, `grant` — есть ли проверка роли (П1, П6), владельца платежа (П2), суммы и запись в журнал (М8).
-  - Реквизиты выплаты меняются без повторного входа и паузы.
-  - Инструмент ИИ умеет возвращать деньги или начислять (И1).
-  - Staging: обычный пользователь вызывает возврат своего и чужого платежа; 10 одновременных возвратов → деньги ушли один раз.
-- **Как исправить:** проверка роли на сервере; остаток к возврату считается в транзакции с блокировкой строки; ключ идемпотентности (О21); потолок выплат в сутки; смена реквизитов — повторный вход, пауза 24 часа и письмо.
-- **Источник:** ACS: testing-for-business-logic-vulnerabilities; Р.
+### О17 · Refunds, payouts and manual credits — only the owner can make them · критично
+- **Must be:** only the owner can refund money, withdraw a balance and grant credits by hand, after a role check on the server. The refund amount is not more than the paid amount minus what was already refunded. Payouts have a limit and confirmation by a person.
+- **How to check:**
+  - Agent: routes and functions `refund`, `payout`, `withdraw`, `transfer`, `add_credits`, `grant` — is there a check of the role (П1, П6), of the payment owner (П2), of the amount, and a log entry (М8).
+  - Payout details change without re-login and a pause.
+  - An AI tool can refund money or credit (И1).
+  - Staging: a regular user calls a refund of their own and someone else's payment; 10 simultaneous refunds → the money went out once.
+- **How to fix:** a role check on the server; the remaining refundable amount is calculated in a transaction with a row lock; an idempotency key (О21); a daily payout cap; changing payout details — re-login, a 24-hour pause and an email.
+- **Source:** ACS: testing-for-business-logic-vulnerabilities; Р.
 
-### О18 · Подписка живёт по сроку на сервере, порядок событий не важен · высоко · если есть подписка
-- **Должно быть:** доступ — это дата окончания в базе, а не флаг «платный навсегда». Продление двигает дату, неоплата и отмена её не двигают. Старое событие, пришедшее позже, не возвращает доступ.
-- **Как проверить:**
-  - Агент: `is_pro = true` без срока; продление (`invoice.paid`, Recurrent, `is_recurring`) не обрабатывается или каждый раз даёт полный тариф с нуля.
-  - Неоплата (`past_due`, `unpaid`, `invoice.payment_failed`) ничего не меняет; отменённая и сразу возобновлённая подписка даёт второй пробный период (О6).
-  - Статус пишется «что пришло последним», без сравнения времени события или запроса текущего статуса.
-  - Staging: событие «оплачено» после «отменено» → доступа нет.
-- **Как исправить:** хранить `paid_until`, проверять его на каждом платном роуте; при событии подписки спрашивать текущее состояние у платёжки или сравнивать время события с сохранённым; льготный срок после неоплаты — явное число дней.
-- **Источник:** [Stripe: подписки](https://docs.stripe.com/billing/subscriptions/webhooks), [Paddle: порядок событий](https://developer.paddle.com/webhooks/respond-to-webhooks).
+### О18 · A subscription lives by an end date on the server, event order does not matter · высоко · if you have a subscription
+- **Must be:** access is an end date in the database, not a "paid forever" flag. A renewal moves the date, non-payment and cancellation do not move it. An old event that arrives later does not bring access back.
+- **How to check:**
+  - Agent: `is_pro = true` without an end date; a renewal (`invoice.paid`, Recurrent, `is_recurring`) is not handled or gives the full plan from zero each time.
+  - Non-payment (`past_due`, `unpaid`, `invoice.payment_failed`) changes nothing; a subscription canceled and immediately resumed gives a second trial period (О6).
+  - The status is written as "whatever came last", without comparing the event time or requesting the current status.
+  - Staging: a "paid" event after "canceled" → no access.
+- **How to fix:** store `paid_until`, check it on every paid route; on a subscription event, ask the provider for the current state or compare the event time with the stored one; the grace period after non-payment is an explicit number of days.
+- **Source:** [Stripe: subscriptions](https://docs.stripe.com/billing/subscriptions/webhooks), [Paddle: event order](https://developer.paddle.com/webhooks/respond-to-webhooks).
 
-### О19 · Сбой оплаты виден владельцу сразу · высоко
-- **Должно быть:** сигнал приходит, когда: подпись неверна; сумма, валюта или режим не сошлись; деньги пришли, а начислить не вышло; возврат или спор; вебхук давно молчит, хотя платежи есть. Тихий «ok» на ошибку — худшее, что бывает: человек заплатил, товара нет, и никто не знает.
-- **Как проверить:** агент: в каждой ветке отказа обработчика оплаты — вызов оповещения (М9) и запись в журнал (М8) с ID платежа, но без данных карты и ключей (К10); нет ветки, где обработчик вышел молча с ответом 200. Ожидаемое «ещё не оплачено» (`unpaid`, `pending`) — не сбой: хватит строки в журнале, без сигнала.
-- **Как исправить:** одна функция `payment_alert(причина, id)`; одинаковые сигналы склеивать, чтобы поток подделок не завалил чат; рядом — проверка подписи на настоящем примере своей платёжки (кириллица в описании, дробная сумма).
-- **Источник:** [OWASP: платёжный шлюз](https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Payment_Gateway_Integration_Cheat_Sheet.html); Р.
+### О19 · A payment failure is visible to the owner right away · высоко
+- **Must be:** an alert arrives when: the signature is wrong; the amount, currency or mode did not match; the money came but crediting failed; a refund or a dispute; the webhook has been silent for a long time although there are payments. A silent "ok" on an error is the worst that can happen: a person paid, there are no goods, and nobody knows.
+- **How to check:** agent: in every refusal branch of the payment handler — a notification call (М9) and a log entry (М8) with the payment ID, but without card data and keys (К10); there is no branch where the handler exits silently with a 200 response. An expected "not paid yet" (`unpaid`, `pending`) is not a failure: a log line is enough, without an alert.
+- **How to fix:** one function `payment_alert(причина, id)`; merge identical alerts so a flood of forgeries does not swamp the chat; next to it — a signature check on a real sample from your provider (Cyrillic in the description, a fractional amount).
+- **Source:** [OWASP: payment gateway](https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Payment_Gateway_Integration_Cheat_Sheet.html); Р.
 
-### О20 · Вебхук оплаты выдерживает мусор и поток · средне
-- **Должно быть:** кривое тело — 400, огромное — 413, поток подделок не кладёт сайт и не съедает лимит запросов к платёжке. Особенно там, где каждое уведомление запускает запрос к её API (О11).
-- **Как проверить:** агент: размер тела ограничен; разбор JSON и отсутствие полей не дают 500; у запроса к API платёжки есть таймаут; есть лимит на IP, и он считает настоящий адрес, а не `X-Forwarded-For` от клиента. Staging: пустое тело, список вместо объекта, `null`, строка вместо суммы, 1 МБ.
-- **Как исправить:** предел тела (например 256 КБ), схема входа, лимит порядка 120 запросов в минуту на IP, таймаут 5–10 с. Капча и вход на этом адресе не нужны: они отрежут платёжку.
-- **Источник:** Р.
+### О20 · The payment webhook withstands garbage and floods · средне
+- **Must be:** a malformed body — 400, a huge one — 413, a flood of forgeries does not take the site down and does not eat up the request limit to the provider. Especially where every notification triggers a request to its API (О11).
+- **How to check:** agent: the body size is limited; JSON parsing and missing fields do not give 500; the request to the provider's API has a timeout; there is a per-IP limit, and it counts the real address, not `X-Forwarded-For` from the client. Staging: an empty body, a list instead of an object, `null`, a string instead of an amount, 1 MB.
+- **How to fix:** a body limit (for example 256 KB), an input schema, a limit of about 120 requests per minute per IP, a timeout of 5–10 s. A CAPTCHA and login are not needed on this address: they would cut off the provider.
+- **Source:** Р.
 
-### О21 · Двойной клик и повтор запроса не списывают дважды — и в своём API · высоко
-- **Должно быть:** «Оплатить» нажали дважды, связь оборвалась, фоновое списание запустилось в двух копиях — деньги сняли один раз. То же в твоём API для клиентов: ответ потерялся, клиент повторил запрос — работа и списание одни.
-- **Как проверить:**
-  - Агент: у запросов создания платежа, возврата и выплаты есть ключ идемпотентности (`Idempotence-Key`, `Idempotency-Key`, `X-Request-ID`, `spend_id`), и он постоянный для заказа, а не новый `uuid4()` на каждую попытку; автосписание по сохранённой карте берёт строку под блокировку; ошибка 500 или таймаут платёжки не считается «не прошло».
-  - Свой API: платный POST не принимает от клиента `Idempotency-Key` — повтор после обрыва не отличить от нового заказа, ✗. Staging: один запрос с одним ключом дважды и 10 раз одновременно → одно списание.
-- **Как исправить:** ключ = номер заказа + номер попытки, хранится до ответа; после таймаута — сначала запрос статуса, потом повтор с тем же ключом; фоновые списания — `for update skip locked` или одна копия задачи. Свой API: уникальный индекс «аккаунт + `Idempotency-Key`», строка пишется до списания; повтор отдаёт прежний ответ, тот же ключ с другим телом — 422, первый запрос ещё идёт — 409. О ключе напиши в документации API.
-- **Источник:** [ЮKassa: формат запросов](https://yookassa.ru/developers/using-api/interaction-format), [Stripe: повтор запросов](https://docs.stripe.com/api/idempotent_requests), [IETF: Idempotency-Key](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header) (черновик стандарта).
+### О21 · A double click and a repeated request do not charge twice — in your own API too · высоко
+- **Must be:** «Оплатить» was clicked twice, the connection dropped, a background charge started in two copies — the money was taken once. The same in your API for clients: the response got lost, the client repeated the request — the work and the charge happen once.
+- **How to check:**
+  - Agent: requests that create a payment, refund or payout have an idempotency key (`Idempotence-Key`, `Idempotency-Key`, `X-Request-ID`, `spend_id`), and it is constant for the order, not a new `uuid4()` on every attempt; an automatic charge on a saved card takes the row under a lock; a 500 error or a provider timeout is not taken as "did not go through".
+  - Your own API: a paid POST does not accept an `Idempotency-Key` from the client — a repeat after a dropped connection cannot be told from a new order, ✗. Staging: one request with one key twice and 10 times at once → one charge.
+- **How to fix:** key = order number + attempt number, stored until the response; after a timeout — first a status request, then a repeat with the same key; background charges — `for update skip locked` or a single copy of the job. Your own API: a unique index "account + `Idempotency-Key`", the row is written before the charge; a repeat returns the earlier response, the same key with a different body — 422, the first request is still running — 409. Describe the key in your API documentation.
+- **Source:** [ЮKassa: request format](https://yookassa.ru/developers/using-api/interaction-format), [Stripe: idempotent requests](https://docs.stripe.com/api/idempotent_requests), [IETF: Idempotency-Key](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header) (draft standard).
 
-### О22 · Расход считает сервер по факту · высоко · если платят за объём: минуты, токены, файлы, запросы
-- **Должно быть:** сколько списать, сервер меряет сам по тому, что реально обработал. Длительность, размер и число токенов из запроса клиента или из заголовка файла — чужой ввод. Списание — до работы (резерв), возврат резерва — только за то, что не сделано, и один раз.
-- **Как проверить:**
-  - Агент: `duration`, `size`, `tokens`, `count` приходят из запроса; длина берётся из меток файла, которые можно подделать; посчитаны первые N секунд или страниц, а провайдеру ушёл весь файл; сначала дорогая работа, потом проверка баланса.
-  - Отмена и ошибка возвращают всё, хотя провайдер деньги уже взял; нет предела одновременных задач на человека.
-  - Отмена, ошибка или чистка зависших задач возвращает резерв, не проверив статус: отменил дважды — вернулось дважды.
-  - Staging: отменить одну задачу 10 раз одновременно и в момент завершения → резерв вернулся один раз.
-  - Staging: файл с заявленной длиной 3 минуты и настоящей — час → списан час или отказ.
-- **Как исправить:** мерить после раскодирования; резерв одной операцией (О8), итог — по счётчику провайдера; возврат резерва — только тому, кто сменил статус: `update jobs set status = 'cancelled' where id = $1 and status = 'running' returning reserved`, пусто — не возвращать; предел одновременных задач, размера и времени; ни одна операция не уводит баланс ниже нуля (минус — только у возврата, О9).
-- **Источник:** Р.
+### О22 · The server counts usage from what it actually did · высоко · if users pay by volume: minutes, tokens, files, requests
+- **Must be:** the server measures how much to deduct by itself, from what it really processed. Duration, size and token count from the client's request or from the file header are foreign input. The deduction comes before the work (a reserve); the reserve is returned only for what was not done, and only once.
+- **How to check:**
+  - Agent: `duration`, `size`, `tokens`, `count` come from the request; the length is taken from file tags that can be forged; the first N seconds or pages are counted, but the whole file went to the provider; the expensive work first, then the balance check.
+  - Cancellation and an error return everything, although the provider has already taken the money; no limit on simultaneous jobs per person.
+  - Cancellation, an error or cleanup of stuck jobs returns the reserve without checking the status: canceled twice — returned twice.
+  - Staging: cancel one job 10 times at once and at the moment it finishes → the reserve was returned once.
+  - Staging: a file with a declared length of 3 minutes and a real one of an hour → an hour charged or a refusal.
+- **How to fix:** measure after decoding; the reserve in one operation (О8), the final amount — by the provider's counter; return the reserve only to whoever changed the status: `update jobs set status = 'cancelled' where id = $1 and status = 'running' returning reserved`, empty — do not return; limits on simultaneous jobs, size and time; no operation takes the balance below zero (negative — only from a refund, О9).
+- **Source:** Р.
 
-### О23 · Данные карты не проходят через твой сервер · критично
-- **Должно быть:** номер и CVC вводят на странице или в рамке платёжки. У тебя — только её токен, последние 4 цифры и срок. CVC не хранят никогда, даже зашифрованным.
-- **Как проверить:** агент: поля `card_number`, `pan`, `cvc`, `cvv`, `expiry` в своих формах, роутах, базе, журналах и чатах с ИИ. На странице оплаты — чужие скрипты (чаты, метрики, виджеты): любой из них может переписать форму (З3, З10).
-- **Как исправить:** перейти на страницу оплаты или виджет платёжки (Checkout, Elements и аналоги); старые номера карт удалить из базы, журналов и копий; на странице оплаты оставить только скрипты платёжки.
-- **Источник:** [Stripe: безопасность интеграции](https://docs.stripe.com/security/guide), [PCI SSC: SAQ A и скрипты](https://www.pcisecuritystandards.org/faqs/1588).
+### О23 · Card data does not pass through your server · критично
+- **Must be:** the number and CVC are entered on the provider's page or in its frame. You have only its token, the last 4 digits and the expiry date. CVC is never stored, not even encrypted.
+- **How to check:** agent: the fields `card_number`, `pan`, `cvc`, `cvv`, `expiry` in your own forms, routes, database, logs and AI chats. On the payment page — third-party scripts (chats, analytics, widgets): any of them can rewrite the form (З3, З10).
+- **How to fix:** move to the provider's payment page or widget (Checkout, Elements and similar); delete old card numbers from the database, logs and backups; leave only the provider's scripts on the payment page.
+- **Source:** [Stripe: integration security](https://docs.stripe.com/security/guide), [PCI SSC: SAQ A and scripts](https://www.pcisecuritystandards.org/faqs/1588).
