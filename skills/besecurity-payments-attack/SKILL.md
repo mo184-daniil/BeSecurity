@@ -1,76 +1,76 @@
 ---
 name: besecurity-payments-attack
-description: Этап 2 BeSecurity для оплаты — тест-атаки с платёжкой-заглушкой и атаки на свой localhost или staging в тестовом режиме.
+description: BeSecurity stage 2 for payments — test attacks with a stubbed payment provider and attacks on your own localhost or staging in test mode.
 disable-model-invocation: true
 ---
 
-# Оплата: атака на себя
+# Payments: attack on yourself
 
-Цель — **доказать**, что деньги нельзя получить нечестно, и оставить в проекте тесты, которые поймают дыру, если она вернётся. `<набор>` — папка на два уровня выше этого файла (в плагине Claude Code — `${CLAUDE_PLUGIN_ROOT}`; не подставился — раздел «Где набор» главного скилла).
+The goal is to **prove** that money cannot be obtained dishonestly, and to leave tests in the project that will catch the hole if it comes back. `<набор>` is the folder two levels above this file (in the Claude Code plugin — `${CLAUDE_PLUGIN_ROOT}`; if it was not substituted — section «Where the kit is» of the main skill).
 
-Нужна карта денег из `besecurity-payments`. Нет её — сначала он.
+You need the money map from `besecurity-payments`. If there is none — run it first.
 
-## Два способа
+## Two methods
 
-| | А. Тест-атаки в коде (начинай с них) | Б. Живые запросы |
+| | А. Test attacks in code (start with them) | Б. Live requests |
 |---|---|---|
-| Как | Тестовый фреймворк проекта вызывает обработчик напрямую. Платёжка — **заглушка** (подменённая функция), база — временная | Запросы к запущенному приложению; платёжка — в своём тестовом режиме |
-| Куда | Никуда: в сеть ничего не уходит | Только localhost или staging |
-| Что нужно | «ок» на новый файл теста в проекте. Файл разрешения не нужен: это обычные автотесты своего кода | Все ворота из `besecurity-attack`: файл разрешения, окно, тестовая база, правила хостинга |
-| Кто | Главная сессия или `security-fixer` по одобренной строке плана | `security-pentester` |
+| How | The project's test framework calls the handler directly. The payment provider is a **stub** (a replaced function), the database is temporary | Requests to the running application; the payment provider is in its own test mode |
+| Where | Nowhere: nothing goes out to the network | Only localhost or staging |
+| What is needed | «ок» on a new test file in the project. No authorization file is needed: these are ordinary automated tests of your own code | All the gates from `besecurity-attack`: authorization file, window, test database, hosting rules |
+| Who | The main session or `security-fixer` on an approved plan row | `security-pentester` |
 
-**Никогда:** боевой домен и боевой вебхук; настоящие карты и платежи; атака на саму платёжку; нагрузка. Тестовую карту на странице платёжки вводит человек.
+**Never:** the production domain and the production webhook; real cards and payments; an attack on the payment provider itself; load. The test card on the provider's page is entered by the person.
 
-## Способ А по шагам
+## Method А step by step
 
-1. Посмотри, чем проект тестируется, и напиши `tests/test_payment_attacks.*` в его стиле. Новых пакетов не ставишь.
-2. **Отрежь сеть и бой до первого запуска.** Запросы к платёжке идут в заглушку; любой другой выход наружу роняет тест. База — временная (файл, контейнер или схема только для теста), её адрес задаёт сам тест. Переменные (`ENV`, секреты, база) задавай **до импорта** приложения: часть роутов создаётся при импорте. Не можешь доказать, что база не боевая, — не запускай. `.env*` не открываешь; секреты в тесте — выдуманные слова, а не похожие на ключ строки.
-3. **Заглушка ведёт себя как настоящая платёжка.** Подменяй HTTP-клиент (`httpx`, `requests`, `fetch`), а не свою функцию-обёртку, и разбирай адрес как сервер: без `#…` и `?…`, с раскрытым `../`. Иначе атака 8 ничего не покажет. Предел возврата заглушка не держит, а записывает: проверяешь приложение, а не её.
-4. **Честный платёж — перед каждой атакой** (общая подготовка теста, а не первый тест файла): начислен ровно один раз на верную сумму. Не прошёл — атаки ничего не значат: сломанный обработчик «отражает» всё.
-5. Прогони атаки из таблицы, которые относятся к проекту, на **текущем** коде. Красный тест — доказанная дыра: строка в отчёт и план. Код ради зелёного не трогаешь — правки по «ок».
-6. После правок (этап 4) те же тесты зелёные — пункт закрыт. Файл остаётся в проекте и запускается со всеми тестами.
+1. See what the project is tested with, and write `tests/test_payment_attacks.*` in its style. You install no new packages.
+2. **Cut off the network and production before the first run.** Requests to the payment provider go to the stub; any other way out fails the test. The database is temporary (a file, a container or a schema only for the test), the test itself sets its address. Set the variables (`ENV`, secrets, database) **before importing** the application: some routes are created at import. If you cannot prove the database is not production — do not run. You do not open `.env*`; secrets in the test are made-up words, not strings that look like keys.
+3. **The stub behaves like the real payment provider.** Replace the HTTP client (`httpx`, `requests`, `fetch`), not your own wrapper function, and parse the URL as the server does: without `#…` and `?…`, with `../` resolved. Otherwise attack 8 shows nothing. The stub does not enforce the refund limit but records it: you are checking the application, not the stub.
+4. **An honest payment — before every attack** (shared test setup, not the first test of the file): credited exactly once for the right amount. If it fails — the attacks mean nothing: a broken handler "repels" everything.
+5. Run the attacks from the table that apply to the project on the **current** code. A red test is a proven hole: a row in the report and the plan. You do not touch the code to make it green — fixes by «ок».
+6. After the fixes (stage 4) the same tests are green — the item is closed. The file stays in the project and runs with all the tests.
 
-**Проверяй деньги, а не код ответа.** После каждой атаки сравни до и после: баланс, срок доступа, число строк в журнале платежей, число сигналов владельцу. Ответ 200 без начисления — не дыра; 400, после которого баланс вырос, — дыра.
+**Check the money, not the response code.** After every attack compare before and after: balance, access period, number of rows in the payment log, number of alerts to the owner. A 200 response without crediting is not a hole; a 400 after which the balance grew is a hole.
 
-**Сигнал владельцу** в тесте — вызов функции оповещения, которую ты подменил. Её в проекте нет — считай сигналом запись в журнал уровня «предупреждение» и выше, а отсутствие обоих — это О19. Деньги, код ответа и сигнал — **разные тесты**: иначе дыра в деньгах потеряется среди «нет сигнала». В отчёте сначала красные про деньги.
+**An alert to the owner** in a test is a call to the notification function you replaced. If the project has none — count a log entry at "warning" level and above as an alert, and the absence of both is О19. Money, response code and alert are **separate tests**: otherwise a hole in the money gets lost among "no alert". In the report, the red money tests come first.
 
-**Гонки.** «Одновременно» — это потоки или параллельные запросы, а не цикл. SQLite пускает запись по одной и прячет гонки: в бою Postgres или MySQL — проверяй на таком же движке или пиши «гонка не проверена».
+**Races.** "At once" means threads or parallel requests, not a loop. SQLite lets writes through one at a time and hides races: if production uses Postgres or MySQL — test on the same engine or write «гонка не проверена».
 
-## Атаки
+## Attacks
 
-| № | Что отправить | Что должно быть | ID |
+| № | What to send | What must happen | ID |
 |---|---|---|---|
-| 1 | Создать платёж со своей ценой, чужим тарифом, снятым с продажи товаром | цена и тариф — из каталога сервера | О1, О14 |
-| 2 | Количество −1, 0, 0,5, 10⁹ — в заказе **и в списании** («потратить −1000»); скидка больше суммы; `?coupon=A&coupon=B` | отказ, баланс не вырос | О2, О10 |
-| 3 | Открыть страницу успеха без оплаты, с чужим номером заказа | ничего не выдано, чужое не видно | О3, П2 |
-| 4 | Вебхук без подписи; с чужой; с пустой; с кириллицей в заголовке. Отдельно: секрет **не задан** и секрет **пустой** (подпись пустым ключом) | начислений нет; 400 или 401; сигнал | О4, О19 |
-| 5 | Верная подпись, но в теле изменён один знак; старая метка времени | отказ | О4 |
-| 6 | Настоящее событие **с верной подписью**: кириллица в описании, дробная и очень маленькая сумма | принято | О4, О19 |
-| 7 | То же событие дважды; 10 раз одновременно; разные события об одном платеже; вебхук вместе со страницей успеха | начислено один раз | О5 |
-| 8 | ID одного оплаченного платежа с хвостами: `#1`, `%23`, `?a=1`, `&a=1`, `/`, `//`, `.`, пробел, перевод строки, `../payments/<id>`, другой регистр, 500 знаков, число, список | начислено один раз, остальное — отказ | О11 |
-| 9 | Заглушка отвечает объектом с другим `id`, без суммы, ошибкой 500, таймаутом | не начислено; при сбое — 5xx | О11, О13 |
-| 10 | Оплачено 1 ₽ при заказе на 10 000 ₽; верное число в другой валюте; неизвестная валюта | не начислено, сигнал | О10 |
-| 11 | Статус «ожидает», «заморожено», «отменён», незнакомое слово | не начислено | О10 |
-| 12 | Событие с признаком теста при боевых настройках | не начислено, сигнал | О12 |
-| 13 | Оплачен дешёвый товар, в метках — дорогой, другое количество или чужой пользователь | выдано то, за что заплачено | О14 |
-| 14 | База падает после записи в журнал и до начисления; потом событие приходит снова | сначала 5xx и откат, потом одно начисление | О13 |
-| 15 | Пользователя уже нет | не «успех»: сигнал, платёж не потерян | О13, О19 |
-| 16 | Недоплата; второй перевод по тому же счёту; чужая монета; жетон с тем же именем и другим адресом | полный товар не выдан, сигнал | О15 |
-| 17 | Аккаунт удалён или перенесён, событие повторено; событие старше срока повторов; перенос оборван между шагами | второго начисления нет; тратить можно одну копию | О16 |
-| 18 | Возврат от обычного пользователя; чужого платежа; больше оплаченного; 10 возвратов одновременно | отказ; деньги ушли не больше одного раза | О17 |
-| 19 | Купить → потратить → вернуть; тот же возврат дважды; частичный; на 0; возврат раньше оплаты; возврат неизвестного платежа; **поддельный возврат** с чужим ID, если уведомления без подписи | долг, а не ноль; доступ снят один раз; неизвестный — сигнал; поддельный ничего не снял | О9, О11 |
-| 20 | «Оплачено» после «отменено»; неоплата продления; отмена и новая подписка | доступ по сроку, второго пробного периода нет | О18, О6 |
-| 21 | Пустое тело, `null`, `[]`, строка вместо объекта, обрезанный JSON, 1 МБ | любой отказ 4xx, не 500 и не 200 | О20 |
-| 22 | Два «Оплатить» подряд; платёжка ответила 500, хотя платёж создан. Свой API: повтор с тем же `Idempotency-Key`, 10 одновременно, тот же ключ с другим телом | одно списание; другое тело — 422 | О21 |
-| 23 | Заявлено 3 минуты, в файле час; баланс 1 и 20 задач одновременно | списано по факту; прошла одна | О22, О8 |
-| 24 | Промокод, пробный период и бонус за друга — 20 раз, 10 из них одновременно; пригласить себя; привязать партнёра **после** оплаты | сработало один раз; с прошлых оплат процента нет | О6, ЗЛ3, ЗЛ6 |
-| 25 | Отменить платную задачу дважды, 10 раз одновременно, в момент завершения | резерв вернулся один раз | О22 |
-| 26 | Каждый запрет вокруг денег (тариф, срок, страна, потолок трат ключа) — от того, кому нельзя | отказ. Прошло — сверь имя поля с моделью | П29, П24 |
+| 1 | Create a payment with your own price, someone else's plan, a product withdrawn from sale | price and plan come from the server catalog | О1, О14 |
+| 2 | Quantity −1, 0, 0,5, 10⁹ — in the order **and in the debit** ("spend −1000"); a discount larger than the amount; `?coupon=A&coupon=B` | refused, the balance did not grow | О2, О10 |
+| 3 | Open the success page without paying, with someone else's order number | nothing granted, nothing of others visible | О3, П2 |
+| 4 | Webhook without a signature; with someone else's; with an empty one; with Cyrillic in the header. Separately: the secret is **not set** and the secret is **empty** (signature with an empty key) | no crediting; 400 or 401; alert | О4, О19 |
+| 5 | Valid signature, but one character in the body changed; an old timestamp | refused | О4 |
+| 6 | A real event **with a valid signature**: Cyrillic in the description, a fractional and a very small amount | accepted | О4, О19 |
+| 7 | The same event twice; 10 times at once; different events about one payment; the webhook together with the success page | credited once | О5 |
+| 8 | The ID of one paid payment with tails: `#1`, `%23`, `?a=1`, `&a=1`, `/`, `//`, `.`, a space, a line break, `../payments/<id>`, a different case, 500 characters, a number, a list | credited once, the rest refused | О11 |
+| 9 | The stub answers with an object with a different `id`, without an amount, with error 500, with a timeout | not credited; on failure — 5xx | О11, О13 |
+| 10 | Paid 1 ₽ for an order of 10 000 ₽; the right number in another currency; an unknown currency | not credited, alert | О10 |
+| 11 | Status "pending", "frozen", "canceled", an unknown word | not credited | О10 |
+| 12 | An event with a test flag under production settings | not credited, alert | О12 |
+| 13 | A cheap product is paid, the metadata says an expensive one, a different quantity or another user | what was paid for is granted | О14 |
+| 14 | The database fails after writing to the log and before crediting; then the event arrives again | first 5xx and rollback, then one credit | О13 |
+| 15 | The user no longer exists | not "success": alert, the payment is not lost | О13, О19 |
+| 16 | Underpayment; a second transfer to the same invoice; someone else's coin; a token with the same name and a different address | the full product is not granted, alert | О15 |
+| 17 | The account is deleted or moved, the event is repeated; an event older than the retry period; a migration broken off between steps | no second credit; only one copy can be spent | О16 |
+| 18 | A refund from a regular user; of someone else's payment; larger than paid; 10 refunds at once | refused; the money went out no more than once | О17 |
+| 19 | Buy → spend → refund; the same refund twice; partial; for 0; a refund before payment; a refund of an unknown payment; a **forged refund** with someone else's ID, if notifications are unsigned | a debt, not zero; access removed once; an unknown one — alert; the forged one removed nothing | О9, О11 |
+| 20 | "Paid" after "canceled"; non-payment of a renewal; cancel and a new subscription | access by the period, no second trial | О18, О6 |
+| 21 | Empty body, `null`, `[]`, a string instead of an object, truncated JSON, 1 MB | any 4xx refusal, not 500 and not 200 | О20 |
+| 22 | Two "Pay" clicks in a row; the provider answered 500 although the payment was created. Own API: a retry with the same `Idempotency-Key`, 10 at once, the same key with a different body | one charge; a different body — 422 | О21 |
+| 23 | 3 minutes declared, an hour in the file; balance 1 and 20 tasks at once | charged by the actual amount; one went through | О22, О8 |
+| 24 | Promo code, trial and refer-a-friend bonus — 20 times, 10 of them at once; invite yourself; attach a partner **after** payment | worked once; no percentage from past payments | О6, ЗЛ3, ЗЛ6 |
+| 25 | Cancel a paid task twice, 10 times at once, at the moment it finishes | the reserve returned once | О22 |
+| 26 | Every restriction around money (plan, term, country, the key's spending cap) — from someone who is not allowed | refused. If it went through — compare the field name with the model | П29, П24 |
 
-Атаку, которой в проекте нет места (нет крипты, подписки, баланса), пиши «n/a» с причиной, а не молча пропускай.
+An attack that has no place in the project (no crypto, subscription, balance) — write «n/a» with the reason, do not skip it silently.
 
-## Отчёт
+## Report
 
-Раздел «Этап 2 · оплата» в отчёте (имя — в `state.md`): способ А или Б; честный платёж — прошёл или нет; таблица «№ → было → стало → пункт → имя теста»; что не проверено и почему (гонки, своя платёжка, staging). Доказательства — `.besecurity/evidence/<ГГГГ-ММ-ДД>/`, секреты замаскированы. Доказанная дыра при живых платежах — стоп-находка, порядок — «Вердикт» в `besecurity-payments`. Обнови `state.md`.
+Section «Этап 2 · оплата» in the report (the name is in `state.md`): method А or Б; the honest payment — passed or not; the table «№ → было → стало → пункт → имя теста»; what was not checked and why (races, own payment provider, staging). Evidence — `.besecurity/evidence/<ГГГГ-ММ-ДД>/`, secrets masked. A proven hole with live payments is a stop finding; the procedure — «Verdict» in `besecurity-payments`. Update `state.md`.
 
-Зелёные тесты значат «эти атаки не прошли», а не «оплата неуязвима»: так и пиши.
+Green tests mean «эти атаки не прошли», not «оплата неуязвима»: write it that way.
