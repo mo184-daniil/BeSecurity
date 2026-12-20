@@ -1,407 +1,407 @@
-# Чек-лист защиты: оглавление
+# Security checklist: index
 
-> 245 пунктов в 21 группе: 229 общих (из 15 рилсов, ресёрча и библиотеки навыков ACS) и 16 для Telegram-бота и Mini App. Актуально на 15.12.2026.
-> Здесь одна строка на пункт. Подробности — «что должно быть», «как проверить», «как исправить», источник — в файле группы.
-> **Агенту:** этот файл целиком не читай — он для человека и на случай, когда нет Python. Группы отмечай по таблице «Какие группы открывать» в `skills/besecurity-audit/SKILL.md`, пункты нужных групп выводи скриптом `python <набор>/scripts/items.py audit <номера>`, ID остальных — `items.py ids <номера>`, один пункт — `items.py show <ID>`. Пункты, где «Чем» — только `человек` или `staging`, по коду не проверяются: сначала посмотри раздел «Перед „?“» в `besecurity-audit` (файлы настроек, вывод скрипта), потом «?»; файл группы ради них не открывай.
-> **Быстрый режим** (48 частых дыр, в отчёт только ✗, ловит не всё) — [fast.md](fast.md): он читается вместо этого файла.
+> 245 items in 21 groups: 229 general ones (from 15 reels, research and the ACS skills library) and 16 for a Telegram bot and Mini App. Current as of 15.12.2026.
+> One line per item here. The details — «Must be», «How to check», «How to fix», source — are in the group file.
+> **For the agent:** do not read this file in full — it is for the person and for the case when there is no Python. Mark groups by the table «Which groups to open» in `skills/besecurity-audit/SKILL.md`, print the items of the groups you need with the script `python <набор>/scripts/items.py audit <номера>`, the IDs of the rest — `items.py ids <номера>`, one item — `items.py show <ID>`. Items where «By» is only `человек` or `staging` are not checked from the code: first look at the section «Before „?“» in `besecurity-audit` (settings files, script output), then «?»; do not open the group file for them.
+> **Fast mode** (48 most common holes, only ✗ go into the report, does not catch everything) — [fast.md](fast.md): it is read instead of this file.
 
-## Как читать
+## How to read
 
-- **ID** (Б1, К2, ТГ3…) — по нему ссылаются отчёт, план и повторная проверка. ID не меняются: слитые пункты остаются в списке с пометкой «слит в …».
-- **Важность:** критично — дыра даёт чужие данные, деньги или весь сервер; высоко — серьёзный риск; средне — защита в глубину; низко — по желанию.
-- **Чем:** `скрипт` — проверяет скрипт из `scripts/` (этап 0, без токенов); `агент` — ИИ читает код (этап 1); `человек` — открыть страницу настроек или кабинет; `staging` — только активной проверкой на тестовой копии по файлу разрешения (этап 2).
-- **Команды** запускаются из корня твоего проекта. `<набор>` — папка BeSecurity: при установке плагином агент знает путь сам, при ручной — `.claude` (или `.agents` у Codex). Команды `curl` к сайту в пунктах — **только для человека**: агент по живому сайту ходит одним скриптом `check_site.py`, своих `curl` не делает. В PowerShell пиши `curl.exe`, а не `curl`; где команда в bash и PowerShell разная, даны обе.
-- **Источник** — метки: `12·N` — рилс «12 атак» (Dga1zquI8H3), пункт N; `27·N` — «27 проверок» (DfWhApnRzYh + Df4CPo4sQCc); `20·N` — «20 типовых дыр» (DcOvfg-qmzj); `9·N` — «9 вопросов» (Dbbe7ZGx78w); код рилса — остальные рилсы; `Р` — ресёрч: инциденты 2025–2026, OWASP, документация платформ, отчёт проверки фактов. `ACS: <навык>` — идея из библиотеки [mukul975/Anthropic-Cybersecurity-Skills](https://github.com/mukul975/Anthropic-Cybersecurity-Skills) (Apache-2.0), пересказана своими словами и сверена с документацией, см. [THIRD_PARTY.md](../../THIRD_PARTY.md). Все рилсы — в [SOURCES.md](../../SOURCES.md), какие пункты из какого рилса — в [coverage.md](coverage.md).
+- **ID** (Б1, К2, ТГ3…) — the report, the plan and the recheck refer to items by it. IDs do not change: merged items stay in the list marked «merged into …».
+- **Severity:** «критично» — a hole gives away someone else's data, money or the whole server; «высоко» — a serious risk; «средне» — defense in depth; «низко» — optional.
+- **By:** `скрипт` — a script from `scripts/` checks it (stage 0, no tokens); `агент` — the AI reads the code (stage 1); `человек` — open a settings page or a dashboard; `staging` — only by an active check on a test copy under the authorization file (stage 2).
+- **Commands** run from the root of your project. `<набор>` is the BeSecurity folder: when installed as a plugin the agent knows the path itself, when installed by hand — `.claude` (or `.agents` for Codex). `curl` commands to the site in the items are **for the person only**: the agent goes over the live site with the single script `check_site.py` and runs no `curl` of its own. In PowerShell write `curl.exe`, not `curl`; where the command differs between bash and PowerShell, both are given.
+- **Source** — labels: `12·N` — the reel «12 attacks» (Dga1zquI8H3), item N; `27·N` — «27 checks» (DfWhApnRzYh + Df4CPo4sQCc); `20·N` — «20 typical holes» (DcOvfg-qmzj); `9·N` — «9 questions» (Dbbe7ZGx78w); a reel code — the other reels; `Р` — research: incidents of 2025–2026, OWASP, platform documentation, the fact-check report. `ACS: <навык>` — an idea from the library [mukul975/Anthropic-Cybersecurity-Skills](https://github.com/mukul975/Anthropic-Cybersecurity-Skills) (Apache-2.0), retold in our own words and checked against the documentation, see [THIRD_PARTY.md](../../THIRD_PARTY.md). All reels are in [SOURCES.md](../../SOURCES.md), which items come from which reel — in [coverage.md](coverage.md).
 
-## Группы
+## Groups
 
-| № | Группа | Файл | Пункты | Когда n/a |
+| No. | Group | File | Items | When n/a |
 |---|---|---|---|---|
-| 1 | База данных | [01-database.md](01-database.md) | Б1–Б9 | нет своей базы |
-| 2 | Ключи и секреты | [02-secrets.md](02-secrets.md) | К1–К16 | никогда |
-| 3 | Вход, сессии, права | [03-auth.md](03-auth.md) | П1–П29 | нет входа |
-| 4 | Оплата и бизнес-логика | [04-payments.md](04-payments.md) | О1–О23 | нет оплаты |
-| 5 | Ввод и инъекции | [05-input.md](05-input.md) | В1–В15 | никогда |
-| 6 | ИИ-функции | [06-ai.md](06-ai.md) | И1–И18 | нет вызовов ИИ |
-| 7 | Файлы и загрузки | [07-files.md](07-files.md) | Ф1–Ф4 | нет загрузок |
-| 8 | Лимиты и боты | [08-limits.md](08-limits.md) | Л1–Л3 | никогда |
-| 9 | Открытые адреса и служебные файлы | [09-exposed.md](09-exposed.md) | А1–А11 | никогда |
-| 10 | HTTPS, заголовки, cookies, CORS, кэш, TLS | [10-headers.md](10-headers.md) | З1–З10 | никогда |
-| 11 | Зависимости и сборка | [11-deps.md](11-deps.md) | Д1–Д18 | никогда |
-| 12 | Сервер (свой VPS) | [12-server.md](12-server.md) | С1–С17 | нет своего VPS |
-| 13 | Бэкапы, мониторинг, реакция | [13-monitoring.md](13-monitoring.md) | М1–М20 | никогда |
-| 14 | Проверка атакой на себя | [14-self-attack.md](14-self-attack.md) | Т1–Т5 | никогда |
-| 15 | Если твой продукт — Telegram-бот / Mini App (необязательная) | [15-telegram.md](15-telegram.md) | ТГ1–ТГ16 | нет бота |
-| 16 | Домен и почта: подделка писем, двойники, потеря домена | [16-domain-mail.md](16-domain-mail.md) | ДП1–ДП7 | нет своего домена |
-| 17 | Злоупотребления: угон аккаунтов, бонусы, краденые карты | [17-abuse.md](17-abuse.md) | ЗЛ1–ЗЛ8 | нет регистрации, лимитов, пробного периода, оплаты и бонусов |
-| 18 | Приманки: узнать о взломе первым (по желанию) | [18-decoys.md](18-decoys.md) | ЛВ1–ЛВ5 | по желанию |
-| 19 | Ты сам: фишинг, кража сессии, почта | [19-owner.md](19-owner.md) | ВЛ1–ВЛ5 | никогда |
-| 20 | Docker (необязательная) | [20-docker.md](20-docker.md) | Н1–Н6 | нет `Dockerfile` и compose или контейнерами занимается хостинг |
-| 21 | Мобильное приложение (необязательная) | [21-mobile.md](21-mobile.md) | МОБ1–МОБ3 | нет мобильного приложения |
+| 1 | Database | [01-database.md](01-database.md) | Б1–Б9 | no database of your own |
+| 2 | Keys and secrets | [02-secrets.md](02-secrets.md) | К1–К16 | never |
+| 3 | Login, sessions, permissions | [03-auth.md](03-auth.md) | П1–П29 | no login |
+| 4 | Payments and business logic | [04-payments.md](04-payments.md) | О1–О23 | no payments |
+| 5 | Input and injections | [05-input.md](05-input.md) | В1–В15 | never |
+| 6 | AI features | [06-ai.md](06-ai.md) | И1–И18 | no AI calls |
+| 7 | Files and uploads | [07-files.md](07-files.md) | Ф1–Ф4 | no uploads |
+| 8 | Limits and bots | [08-limits.md](08-limits.md) | Л1–Л3 | never |
+| 9 | Exposed addresses and service files | [09-exposed.md](09-exposed.md) | А1–А11 | never |
+| 10 | HTTPS, headers, cookies, CORS, cache, TLS | [10-headers.md](10-headers.md) | З1–З10 | never |
+| 11 | Dependencies and build | [11-deps.md](11-deps.md) | Д1–Д18 | never |
+| 12 | Server (your own VPS) | [12-server.md](12-server.md) | С1–С17 | no VPS of your own |
+| 13 | Backups, monitoring, response | [13-monitoring.md](13-monitoring.md) | М1–М20 | never |
+| 14 | Checking by attacking yourself | [14-self-attack.md](14-self-attack.md) | Т1–Т5 | never |
+| 15 | If your product is a Telegram bot / Mini App (optional) | [15-telegram.md](15-telegram.md) | ТГ1–ТГ16 | no bot |
+| 16 | Domain and mail: forged emails, lookalikes, losing the domain | [16-domain-mail.md](16-domain-mail.md) | ДП1–ДП7 | no domain of your own |
+| 17 | Abuse: account takeover, bonuses, stolen cards | [17-abuse.md](17-abuse.md) | ЗЛ1–ЗЛ8 | no sign-up, limits, trial period, payments or bonuses |
+| 18 | Decoys: learn about a breach first (optional) | [18-decoys.md](18-decoys.md) | ЛВ1–ЛВ5 | optional |
+| 19 | You yourself: phishing, session theft, mail | [19-owner.md](19-owner.md) | ВЛ1–ВЛ5 | never |
+| 20 | Docker (optional) | [20-docker.md](20-docker.md) | Н1–Н6 | no `Dockerfile` and compose, or the hosting handles containers |
+| 21 | Mobile app (optional) | [21-mobile.md](21-mobile.md) | МОБ1–МОБ3 | no mobile app |
 
-## Все пункты
+## All items
 
-### 1. База данных
+### 1. Database
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| Б1 | RLS на каждой таблице, политики осмысленные; письма Supabase не в спаме | критично | человек, агент |
-| Б2 | Запрос к базе без входа не отдаёт чужих данных | критично | агент, staging |
-| Б3 | Колонки денег и прав пользователь не меняет сам | критично | агент, staging |
-| Б4 | Хранилища файлов приватные, ссылки подписанные со сроком | высоко | человек, агент |
-| Б5 | В Firebase нет правил `if true` и тестового режима | критично | агент, человек |
-| Б6 | Во фронтенде нет мастер-ключа базы | критично | агент |
-| Б7 | Права `anon` выдаются только вместе с RLS, без `GRANT ALL` | высоко | агент |
-| Б8 | Боевая база отделена от тестовой, у ИИ-агента нет боевых ключей | высоко | человек |
-| Б9 | Управляемая база: соединение шифруется, доступ по сети узкий (если база — Supabase, Neon, Railway, Render, RDS) | средне | агент, человек |
+| Б1 | RLS on every table, policies make sense; Supabase emails are not in spam | критично | человек, агент |
+| Б2 | A database request without login does not return other people's data | критично | агент, staging |
+| Б3 | The user does not change money and permission columns themselves | критично | агент, staging |
+| Б4 | File storage is private, links are signed with an expiry | высоко | человек, агент |
+| Б5 | Firebase has no `if true` rules and no test mode | критично | агент, человек |
+| Б6 | No database master key in the frontend | критично | агент |
+| Б7 | `anon` permissions are granted only together with RLS, without `GRANT ALL` | высоко | агент |
+| Б8 | Production database is separate from the test one, the AI agent has no production keys | высоко | человек |
+| Б9 | Managed database: the connection is encrypted, network access is narrow (if the database is Supabase, Neon, Railway, Render, RDS) | средне | агент, человек |
 
-### 2. Ключи и секреты
+### 2. Keys and secrets
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| К1 | В файлах репозитория нет ключей | критично | скрипт |
-| К2 | В истории git нет ключей и `.env` | критично | скрипт |
-| К3 | Утёкший ключ сначала перевыпущен, потом вычищена история | критично | человек |
-| К4 | В браузере нет секретных ключей | критично | скрипт, агент |
-| К5 | Ключи в переменных окружения, `.env*` в `.gitignore`; других файлов с паролями в git нет | высоко | скрипт, агент |
-| К6 | Перед каждым коммитом срабатывает сторож ключей | средне | агент |
-| К7 | GitHub не пропускает push с ключом (где это доступно) | средне | агент (`gh`), человек |
-| К8 | На хостинге секреты помечены как секретные | средне | человек |
-| К9 | У каждого платного API потолок расходов и оповещение | критично | человек |
-| К10 | В журналах нет паролей, токенов, ключей, номеров карт | высоко | агент, человек |
-| К11 | Токены и ключи не передаются в адресе | средне | агент |
-| К12 | Опасные ключи меняются по плану раз в квартал | низко | человек |
-| К13 | Облачный аккаунт: у root нет ключей, у приложения минимум прав (если есть аккаунт AWS, Google Cloud, Yandex Cloud и т. п.) | высоко | человек |
-| К14 | Токены сервисов урезаны, со сроком и записаны в список с адресом перевыпуска | высоко | агент, человек |
-| К15 | Токены, коды и ключи — из криптостойкого генератора | высоко | агент |
-| К16 | Чужие ключи и токены в базе зашифрованы (если продукт хранит чужие ключи) | высоко | агент |
+| К1 | No keys in repository files | критично | скрипт |
+| К2 | No keys and no `.env` in git history | критично | скрипт |
+| К3 | The leaked key is first reissued, then history is cleaned | критично | человек |
+| К4 | No secret keys in the browser | критично | скрипт, агент |
+| К5 | Keys in environment variables, `.env*` in `.gitignore`; no other files with passwords in git | высоко | скрипт, агент |
+| К6 | A key guard runs before every commit | средне | агент |
+| К7 | GitHub does not let a push with a key through (where available) | средне | агент (`gh`), человек |
+| К8 | On the hosting, secrets are marked as secret | средне | человек |
+| К9 | A spending cap and an alert on every paid API | критично | человек |
+| К10 | No passwords, tokens, keys or card numbers in logs | высоко | агент, человек |
+| К11 | Tokens and keys are not passed in the URL | средне | агент |
+| К12 | Dangerous keys are replaced on schedule once a quarter | низко | человек |
+| К13 | Cloud account: root has no keys, the app has minimum rights (if there is an AWS, Google Cloud, Yandex Cloud etc. account) | высоко | человек |
+| К14 | Service tokens are scoped down, have an expiry and are listed with their reissue address | высоко | агент, человек |
+| К15 | Tokens, codes and keys come from a cryptographically secure generator | высоко | агент |
+| К16 | Other people's keys and tokens in the database are encrypted (if the product stores other people's keys) | высоко | агент |
 
-### 3. Вход, сессии, права
+### 3. Login, sessions, permissions
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| П1 | Каждый роут, Server Action и функция сами проверяют вход | критично | агент |
-| П2 | Запрос по ID проверяет владельца (IDOR) | критично | агент, staging |
-| П3 | Списки и выгрузки не отдают чужое; закрытый контент не лежит в открытую | критично | агент |
-| П4 | Права решает сервер, а не кнопка или `localStorage` | критично | агент |
-| П5 | Регистрация и профиль принимают только разрешённые поля | критично | агент, staging |
-| П6 | Админка закрыта входом и ролью на сервере; у админов второй фактор | критично | агент, staging |
-| П7 | Пароли хранятся хешем (n/a при входе через Telegram) | критично | агент |
-| П8 | Слабые и утёкшие пароли не принимаются (n/a при входе через Telegram) | средне | агент |
-| П9 | Почта подтверждается (n/a при входе через Telegram) | средне | staging |
-| П10 | Публичные формы защищены от ботов, капча одноразовая | средне | агент |
-| П11 | Сессии истекают, выход гасит сессию на сервере | высоко | агент, staging |
-| П12 | Токен входа не в `localStorage` [спорно] | средне | агент |
-| П13 | Ссылки сброса пароля одноразовые (n/a при входе через Telegram) | средне | staging |
-| П14 | — слит в Л1 | — | — |
-| П15 | Нет тестовых аккаунтов с простыми паролями | высоко | агент |
-| П16 | Токен входа (JWT) проверяется, а не просто читается (n/a, если JWT нет) | критично | агент, staging |
-| П17 | Вход через Google, GitHub и др. не даёт угнать чужой аккаунт (если есть вход через OAuth) | критично | агент, staging, человек |
-| П18 | Ссылки в письмах строятся из своего адреса, а не из заголовка запроса | высоко | агент, staging |
-| П19 | По ответам нельзя узнать, зарегистрирована ли почта (n/a при входе через Telegram) | средне | агент, staging |
-| П20 | Свою двухфакторную проверку нельзя обойти (если 2FA сделана в проекте) | высоко | агент, staging |
-| П21 | Смена почты, пароля и 2FA — с повторной проверкой и письмом | высоко | агент, staging, человек |
-| П22 | Команды и организации: в чужую не попасть (если есть команды или рабочие пространства) | критично | агент, staging |
-| П23 | API отдаёт только нужные экрану поля | высоко | агент, staging |
-| П24 | Ключи API, которые продукт выдаёт пользователям, хранятся как пароли и имеют потолок трат (если есть API для клиентов) | высоко | агент |
-| П25 | Пользователь видит свои входы и может выйти на всех устройствах | средне | агент |
-| П26 | У пользователей есть passkey или приложение-аутентификатор (n/a при входе через Telegram) | средне | агент, человек |
-| П27 | Вход для компаний через SAML проверяется библиотекой (n/a без SAML) | критично | агент |
-| П28 | WebSocket и realtime: вход и права на каждое сообщение (если есть чат или живые обновления) | высоко | агент, staging |
-| П29 | Запрет правда запрещает: он хоть раз сработал на тесте | высоко | агент |
+| П1 | Every route, Server Action and function checks login itself | критично | агент |
+| П2 | A request by ID checks the owner (IDOR) | критично | агент, staging |
+| П3 | Lists and exports do not return other people's data; restricted content is not left in the open | критично | агент |
+| П4 | The server decides permissions, not a button or `localStorage` | критично | агент |
+| П5 | Sign-up and profile accept only allowed fields | критично | агент, staging |
+| П6 | The admin panel is closed by login and a server-side role; admins have a second factor | критично | агент, staging |
+| П7 | Passwords are stored as a hash (n/a when login is through Telegram) | критично | агент |
+| П8 | Weak and leaked passwords are not accepted (n/a when login is through Telegram) | средне | агент |
+| П9 | Email is confirmed (n/a when login is through Telegram) | средне | staging |
+| П10 | Public forms are protected from bots, the captcha is single-use | средне | агент |
+| П11 | Sessions expire, logout ends the session on the server | высоко | агент, staging |
+| П12 | The login token is not in `localStorage` [спорно] | средне | агент |
+| П13 | Password reset links are single-use (n/a when login is through Telegram) | средне | staging |
+| П14 | — merged into Л1 | — | — |
+| П15 | No test accounts with simple passwords | высоко | агент |
+| П16 | The login token (JWT) is verified, not just read (n/a if there is no JWT) | критично | агент, staging |
+| П17 | Login through Google, GitHub etc. does not let anyone hijack someone else's account (if there is login through OAuth) | критично | агент, staging, человек |
+| П18 | Links in emails are built from your site's own address, not from a request header | высоко | агент, staging |
+| П19 | Responses do not reveal whether an email is registered (n/a when login is through Telegram) | средне | агент, staging |
+| П20 | Your own two-factor check cannot be bypassed (if 2FA is built into the project) | высоко | агент, staging |
+| П21 | Changing email, password and 2FA — with re-verification and an email | высоко | агент, staging, человек |
+| П22 | Teams and organizations: no way into someone else's (if there are teams or workspaces) | критично | агент, staging |
+| П23 | The API returns only the fields the screen needs | высоко | агент, staging |
+| П24 | API keys the product issues to users are stored like passwords and have a spending cap (if there is an API for clients) | высоко | агент |
+| П25 | The user sees their sign-ins and can log out on all devices | средне | агент |
+| П26 | Users have a passkey or an authenticator app (n/a when login is through Telegram) | средне | агент, человек |
+| П27 | Company login through SAML is verified by a library (n/a without SAML) | критично | агент |
+| П28 | WebSocket and realtime: login and permissions on every message (if there is a chat or live updates) | высоко | агент, staging |
+| П29 | A restriction really restricts: it has refused at least once in a test | высоко | агент |
 
-### 4. Оплата и бизнес-логика
+### 4. Payments and business logic
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| О1 | Цену и сумму считает сервер по своему каталогу | критично | агент, staging |
-| О2 | Количество, сумма, скидка проверяются на границы | высоко | агент, staging |
-| О3 | «Оплачено» ставит только сервер после проверки платежа | критично | агент, staging |
-| О4 | Вебхук оплаты проверяет подпись по сырому телу | критично | агент, staging |
-| О5 | Повтор того же события не начисляет второй раз | высоко | агент, staging |
-| О6 | Промокод и пробный период нельзя применить дважды | высоко | агент, staging |
-| О7 | Оплаты в приложении сходятся с кабинетом платёжки, в обе стороны | средне | человек |
-| О8 | Баланс, кредиты и лимиты списываются одной операцией | высоко | агент, staging |
-| О9 | Возврат, спор и отмена забирают доступ и бонусы; потраченное — в долг | высоко | агент, staging |
-| О10 | Подтверждение оплаты сверяется с заказом: сумма, валюта, статус | высоко | агент, staging |
-| О11 | ID платежа из вебхука без подписи проверяется по формату и ответу API (ЮKassa) | критично | агент, staging |
-| О12 | Тестовая оплата не выдаёт настоящий товар | критично | агент, человек |
-| О13 | Платёж и начисление — одна транзакция, сбой не теряется | высоко | агент, staging |
-| О14 | Что и кому выдать, решает заказ на сервере, а не метка из браузера | критично | агент, staging |
-| О15 | Недоплата, доплата и чужая монета не дают полный товар (крипта, переводы) | высоко | агент |
-| О16 | Журнал платежей переживает удаление, перенос и откат | высоко | агент, staging |
-| О17 | Возвраты, выплаты и ручные начисления — только у владельца | критично | агент, staging |
-| О18 | Подписка живёт по сроку на сервере, порядок событий не важен (если есть подписка) | высоко | агент, staging |
-| О19 | Сбой оплаты виден владельцу сразу | высоко | агент |
-| О20 | Вебхук оплаты выдерживает мусор и поток | средне | агент, staging |
-| О21 | Двойной клик и повтор запроса не списывают дважды — и в своём API | высоко | агент, staging |
-| О22 | Расход считает сервер по факту (если платят за объём) | высоко | агент, staging |
-| О23 | Данные карты не проходят через твой сервер | критично | агент |
+| О1 | The server calculates the price and the amount from its own catalog | критично | агент, staging |
+| О2 | Quantity, amount and discount are checked against bounds | высоко | агент, staging |
+| О3 | Only the server sets "paid" after verifying the payment | критично | агент, staging |
+| О4 | The payment webhook verifies the signature against the raw body | критично | агент, staging |
+| О5 | A repeat of the same event does not credit a second time | высоко | агент, staging |
+| О6 | A promo code and a trial period cannot be applied twice | высоко | агент, staging |
+| О7 | Payments in the app match the provider's dashboard, both ways | средне | человек |
+| О8 | Balance, credits and limits are deducted in one operation | высоко | агент, staging |
+| О9 | A refund, dispute and cancellation take away access and bonuses; what was spent becomes a debt | высоко | агент, staging |
+| О10 | The payment confirmation is checked against the order: amount, currency, status | высоко | агент, staging |
+| О11 | The payment ID from an unsigned webhook is verified by format and by the API response (ЮKassa) | критично | агент, staging |
+| О12 | A test payment does not grant real goods | критично | агент, человек |
+| О13 | Payment and crediting — one transaction, a failure is not lost | высоко | агент, staging |
+| О14 | The order on the server decides what to grant and to whom, not a label from the browser | критично | агент, staging |
+| О15 | Underpayment, a top-up payment and a different coin do not give the full goods (crypto, transfers) | высоко | агент |
+| О16 | The payment journal survives deletion, migration and rollback | высоко | агент, staging |
+| О17 | Refunds, payouts and manual credits — only the owner can make them | критично | агент, staging |
+| О18 | A subscription lives by an end date on the server, event order does not matter (if there is a subscription) | высоко | агент, staging |
+| О19 | A payment failure is visible to the owner right away | высоко | агент |
+| О20 | The payment webhook withstands garbage and floods | средне | агент, staging |
+| О21 | A double click and a repeated request do not charge twice — in your own API too | высоко | агент, staging |
+| О22 | The server counts usage from what it actually did (if payment is by volume) | высоко | агент, staging |
+| О23 | Card data does not pass through your server | критично | агент |
 
-### 5. Ввод и инъекции
+### 5. Input and injections
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| В1 | SQL только с параметрами или через ORM | критично | агент, staging |
-| В2 | Всё входящее проверяется на сервере схемой | высоко | агент |
-| В3 | Текст пользователя не выводится сырым HTML | высоко | агент, staging |
-| В4 | Сервер не ходит по ссылке пользователя во внутреннюю сеть (SSRF) | высоко | агент |
-| В5 | Ошибки наружу без стектрейсов, отладка выключена | средне | скрипт, агент |
-| В6 | Нет открытых переадресаций | средне (во входе через OAuth — высоко) | агент, staging |
-| В7 | Нет инъекций в запросы MongoDB, фильтры Supabase и регулярки | критично | агент, staging |
-| В8 | Ввод не попадает в команды и `eval` | критично | агент, staging |
-| В9 | Текст пользователя не становится шаблоном (SSTI) | критично | агент, staging |
-| В10 | Чужие данные не распаковываются через pickle и небезопасный YAML | критично | агент |
-| В11 | XML разбирается без внешних сущностей (XXE) (если принимаешь XML, SVG, DOCX, XLSX или SAML) | высоко | агент |
-| В12 | Через `../` нельзя выйти из папки | критично | агент, staging |
-| В13 | Формы, которые шлют письма, не рассылают спам и фишинг от твоего имени | высоко | агент, staging |
-| В14 | Нет загрязнения прототипа в JavaScript (n/a без JavaScript на сервере) | высоко | агент |
-| В15 | GraphQL закрыт от перебора и тяжёлых запросов (если есть GraphQL) | высоко | скрипт, агент, staging |
+| В1 | SQL only with parameters or through an ORM | критично | агент, staging |
+| В2 | All input is validated on the server with a schema | высоко | агент |
+| В3 | User text is not output as raw HTML | высоко | агент, staging |
+| В4 | The server does not follow a user's link into the internal network (SSRF) | высоко | агент |
+| В5 | Errors go out without stack traces, debugging is off | средне | скрипт, агент |
+| В6 | No open redirects | средне (во входе через OAuth — высоко) | агент, staging |
+| В7 | No injections into MongoDB queries, Supabase filters and regexes | критично | агент, staging |
+| В8 | Input does not get into commands or `eval` | критично | агент, staging |
+| В9 | User text does not become a template (SSTI) | критично | агент, staging |
+| В10 | Untrusted (outside) data is not unpacked with pickle or unsafe YAML | критично | агент |
+| В11 | XML is parsed without external entities (XXE) (if you accept XML, SVG, DOCX, XLSX or SAML) | высоко | агент |
+| В12 | `../` cannot get out of the folder | критично | агент, staging |
+| В13 | Forms that send emails do not send spam and phishing in your name | высоко | агент, staging |
+| В14 | No prototype pollution in JavaScript (n/a without JavaScript on the server) | высоко | агент |
+| В15 | GraphQL is closed to brute force and heavy queries (if there is GraphQL) | высоко | скрипт, агент, staging |
 
-### 6. ИИ-функции
+### 6. AI features
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| И1 | У модели нет инструментов, которые без подтверждения пишут, удаляют или платят | критично | агент |
-| И2 | Ввод пользователя отделён от инструкций | высоко | агент, staging |
-| И3 | Файлы и страницы для модели — недоверенный ввод | высоко | агент, staging |
-| И4 | Ответ модели очищается перед выводом | высоко | агент |
-| И5 | Лимит токенов и запросов на пользователя | высоко | агент, человек |
-| И6 | В системном промпте нет секретов | высоко | агент |
-| И7 | Персональные данные не уходят в зарубежный ИИ-API без основания | высоко | агент |
-| И8 | Модель, лимит ответа и системные инструкции задаёт сервер | высоко | агент |
-| И9 | Цикл агента ограничен по шагам | высоко | агент |
-| И10 | Ответ модели не выносит данные картинками и ссылками (если модель читает чужой текст или чужие данные) | высоко | агент, staging |
-| И11 | Ответ модели не исполняется как код, SQL или адрес | высоко | агент |
-| И12 | Инструменты берут «кто я» из сессии, аргументы — по белому списку (если инструменты читают или меняют данные) | критично | агент, staging |
-| И13 | Поиск по документам (RAG) отдаёт только свои документы (если у пользователей свои документы) | критично | агент, staging |
-| И14 | Чужой текст не попадает в общую базу знаний (если база знаний общая) | высоко | агент |
-| И15 | Перед запуском ИИ-функцию атаковали инструментом | средне | staging |
-| И16 | Расходы и отказы ИИ видны тебе | средне | агент, человек |
-| И17 | Классификатор на входе и выходе (по желанию) | низко | агент |
-| И18 | MCP-сервер продукта закрыт входом (если продукт отдаёт MCP-сервер) | высоко | агент, человек |
+| И1 | The model has no tools that write, delete or pay without confirmation | критично | агент |
+| И2 | User input is separated from instructions | высоко | агент, staging |
+| И3 | Files and pages for the model are untrusted input | высоко | агент, staging |
+| И4 | The model's answer is sanitized before output | высоко | агент |
+| И5 | Token and request limit per user | высоко | агент, человек |
+| И6 | No secrets in the system prompt | высоко | агент |
+| И7 | Personal data does not go to a foreign AI API without a legal basis | высоко | агент |
+| И8 | The server sets the model, the answer limit and the system instructions | высоко | агент |
+| И9 | The agent loop is limited in steps | высоко | агент |
+| И10 | The model's answer does not carry data out through images and links (if the model reads someone else's text or someone else's data) | высоко | агент, staging |
+| И11 | The model's answer is not executed as code, SQL or an address | высоко | агент |
+| И12 | Tools take «who am I» from the session, arguments — by allowlist (if the tools read or change data) | критично | агент, staging |
+| И13 | Document search (RAG) returns only the user's own documents (if users have their own documents) | критично | агент, staging |
+| И14 | Someone else's text does not get into the shared knowledge base (if the knowledge base is shared) | высоко | агент |
+| И15 | Before launch the AI feature was attacked with a tool | средне | staging |
+| И16 | You can see AI spending and refusals | средне | агент, человек |
+| И17 | Classifier on input and output (optional) | низко | агент |
+| И18 | The product's MCP server is closed behind login (if the product exposes an MCP server) | высоко | агент, человек |
 
-### 7. Файлы и загрузки
+### 7. Files and uploads
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| Ф1 | Тип файла проверяется по содержимому | высоко | агент, staging |
-| Ф2 | Размер ограничен на сервере и в хранилище | средне | агент |
-| Ф3 | Имя даёт сервер, отдача с отдельного домена или как вложение | средне | агент |
-| Ф4 | Загруженный файл обрабатывается безопасно | высоко | агент |
+| Ф1 | File type is checked by content | высоко | агент, staging |
+| Ф2 | Size is limited on the server and in storage | средне | агент |
+| Ф3 | The server picks the name, serving from a separate domain or as an attachment | средне | агент |
+| Ф4 | An uploaded file is processed safely | высоко | агент |
 
-### 8. Лимиты и боты
+### 8. Limits and bots
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| Л1 | Лимит частоты на вход, регистрацию, сброс и письма; неудачные входы видны (бывший П14) | высоко | агент, staging |
-| Л2 | Лимит на дорогие функции, счётчик не в памяти одного процесса | высоко | агент |
-| Л3 | Медленный или тяжёлый клиент не останавливает остальных (если сервер скачивает по ссылкам, обрабатывает файлы или ждёт чужой сервис) | высоко | агент, staging |
+| Л1 | Rate limit on sign-in, sign-up, reset and emails; failed sign-ins are visible (formerly П14) | высоко | агент, staging |
+| Л2 | Limit on expensive features, the counter is not in the memory of a single process | высоко | агент |
+| Л3 | A slow or heavy client does not stall everyone else (if the server downloads from links, processes files or waits for someone else's service) | высоко | агент, staging |
 
-### 9. Открытые адреса и служебные файлы
+### 9. Exposed addresses and service files
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| А1 | Не отдаются `/.env` и его варианты | критично | скрипт |
-| А2 | Не отдаются `/.git/*` и `/.gitmodules` | критично | скрипт |
-| А3 | В корне сайта нет архивов и дампов | критично | скрипт |
-| А4 | Прокси отсекает точечные адреса, кроме `/.well-known/` | средне | скрипт |
-| А5 | Документация API закрыта в бою | средне | скрипт |
-| А6 | Карты исходников не лежат в открытую | низко | скрипт |
-| А7 | Preview- и staging-копии закрыты | средне | человек |
-| А8 | Есть `security.txt` с `Contact:` и `Expires:` | низко | скрипт |
-| А9 | Нет забытых поддоменов и висячих CNAME | высоко | скрипт, человек |
-| А10 | Сайт не отвечает на чужие имена и голый IP | средне | скрипт, человек |
-| А11 | Сервер за Cloudflare недоступен напрямую (если сайт за Cloudflare) | высоко | человек |
+| А1 | `/.env` and its variants are not served | критично | скрипт |
+| А2 | `/.git/*` and `/.gitmodules` are not served | критично | скрипт |
+| А3 | No archives or dumps in the site root | критично | скрипт |
+| А4 | The proxy cuts off dot addresses, except `/.well-known/` | средне | скрипт |
+| А5 | API documentation is closed in production | средне | скрипт |
+| А6 | Source maps are not lying in the open | низко | скрипт |
+| А7 | Preview and staging copies are closed | средне | человек |
+| А8 | There is a `security.txt` with `Contact:` and `Expires:` | низко | скрипт |
+| А9 | No forgotten subdomains or dangling CNAMEs | высоко | скрипт, человек |
+| А10 | The site does not respond to other domain names or the bare IP | средне | скрипт, человек |
+| А11 | A server behind Cloudflare cannot be reached directly (if the site is behind Cloudflare) | высоко | человек |
 
-### 10. HTTPS, заголовки, cookies, CORS, кэш, TLS
+### 10. HTTPS, headers, cookies, CORS, cache, TLS
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| З1 | HTTPS принудительно, HSTS | высоко | скрипт |
-| З2 | Защитные заголовки; для Mini App — своё правило фрейма | средне | скрипт |
-| З3 | CSP с `script-src` | средне | скрипт |
-| З4 | Кука входа `Secure`, `SameSite` (с оговорками про HttpOnly) | средне | скрипт, агент |
-| З5 | Защита от CSRF у форм, которые меняют данные | средне | агент |
-| З6 | CORS не отражает любой `Origin` вместе с credentials | высоко | скрипт, агент |
-| З7 | (по желанию) Сервер не называет себя | низко | скрипт |
-| З8 | CDN не кэширует личные страницы и API | высоко | скрипт, агент |
-| З9 | TLS: сертификат продлевается сам, старые версии выключены | средне | скрипт, человек |
-| З10 | Сторонние скрипты под контролем | высоко | скрипт, агент |
+| З1 | HTTPS enforced, HSTS | высоко | скрипт |
+| З2 | Security headers; for a Mini App — its own frame rule | средне | скрипт |
+| З3 | CSP with `script-src` | средне | скрипт |
+| З4 | Login cookie `Secure`, `SameSite` (with caveats about HttpOnly) | средне | скрипт, агент |
+| З5 | CSRF protection on forms that change data | средне | агент |
+| З6 | CORS does not reflect an arbitrary `Origin` together with credentials | высоко | скрипт, агент |
+| З7 | (optional) The server does not name itself | низко | скрипт |
+| З8 | The CDN does not cache personal pages and the API | высоко | скрипт, агент |
+| З9 | TLS: the certificate renews itself, old versions are off | средне | скрипт, человек |
+| З10 | Third-party scripts under control | высоко | скрипт, агент |
 
-### 11. Зависимости и сборка
+### 11. Dependencies and build
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| Д1 | Нет известных critical и high; включены Dependabot alerts | высоко | скрипт, агент (`gh`) |
-| Д2 | Next.js и React — последний патч своей ветки | критично | агент |
-| Д3 | (по желанию) Лишние зависимости удалены | низко | агент |
-| Д4 | Пакеты, которые предложил ИИ, существуют и без опечаток | высоко | агент, человек |
-| Д5 | Lock-файл в git | средне | агент |
-| Д6 | GitHub Actions по полному SHA, без опасного `pull_request_target` | средне | агент |
-| Д7 | — слит в Д1 | — | — |
-| Д8 | Свежие версии пакетов ставятся с задержкой | средне | агент |
-| Д9 | Чужие скиллы, плагины и MCP прочитаны до установки | высоко | человек, агент |
-| Д10 | Среда выполнения ещё получает исправления | средне | агент, человек |
-| Д11 | У GITHUB_TOKEN права только на чтение | высоко | агент |
-| Д12 | Текст из PR и issue не подставляется в команды workflow | высоко | агент |
-| Д13 | Свой раннер (self-hosted) не обслуживает публичный репозиторий | критично | агент |
-| Д14 | Боевые секреты CI — за environment, к облаку — без вечных ключей (если CI деплоит) | средне | агент, человек |
-| Д15 | Деплой по SSH из CI узнаёт сервер по ключу хоста (если CI деплоит по SSH) | высоко | агент |
-| Д16 | Ветку main нельзя переписать | низко | агент (`gh`), человек |
-| Д17 | Пакеты не запускают свой код при установке | высоко | агент |
-| Д18 | Внутренние пакеты нельзя подменить из npm (если монорепо или свои пакеты) | средне | агент |
+| Д1 | No known critical and high; Dependabot alerts enabled | высоко | скрипт, агент (`gh`) |
+| Д2 | Next.js and React — the latest patch of their branch | критично | агент |
+| Д3 | (optional) Unneeded dependencies removed | низко | агент |
+| Д4 | Packages suggested by AI exist and have no typos | высоко | агент, человек |
+| Д5 | Lock file in git | средне | агент |
+| Д6 | GitHub Actions pinned to the full SHA, without a dangerous `pull_request_target` | средне | агент |
+| Д7 | — merged into Д1 | — | — |
+| Д8 | Fresh package versions are installed with a delay | средне | агент |
+| Д9 | Third-party skills, plugins and MCP read before installing | высоко | человек, агент |
+| Д10 | The runtime still gets fixes | средне | агент, человек |
+| Д11 | GITHUB_TOKEN has read-only permissions | высоко | агент |
+| Д12 | Text from PRs and issues is not substituted into workflow commands | высоко | агент |
+| Д13 | Your own runner (self-hosted) does not serve a public repository | критично | агент |
+| Д14 | Production CI secrets — behind an environment, to the cloud — without permanent keys (if CI deploys) | средне | агент, человек |
+| Д15 | SSH deploy from CI recognizes the server by its host key (if CI deploys over SSH) | высоко | агент |
+| Д16 | The main branch cannot be rewritten | низко | агент (`gh`), человек |
+| Д17 | Packages do not run their own code on install | высоко | агент |
+| Д18 | Internal packages cannot be substituted from npm (if a monorepo or your own packages) | средне | агент |
 
-### 12. Сервер (свой VPS)
+### 12. Server (your own VPS)
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| С1 | Ты знаешь, ломают ли SSH: сколько IP пробовали войти | средне | человек |
-| С2 | Службы приложения работают не от root | критично | человек, агент |
-| С3 | SSH только по ключу, root по паролю закрыт | критично | человек |
-| С4 | Наружу открыты только нужные порты — по IPv4 и по IPv6 | высоко | человек |
-| С5 | Фаервол панели хостинга совпадает с фаерволом сервера | средне | человек |
-| С6 | Fail2Ban с правилом sshd, твой IP в `ignoreip` | средне | человек |
-| С7 | CrowdSec с баунсером фаервола | средне | человек |
-| С8 | — убран из чек-листа: Endlessh — «по желанию» в [server.md](../server.md) | — | — |
-| С9 | Перед изменениями сделаны копии и есть команда отката | высоко | человек |
-| С10 | Обновления безопасности ставятся сами, и для сторонних пакетов | высоко | человек |
-| С11 | Раз в месяц аудит Lynis | низко | человек |
-| С12 | Сервер не взломан уже сейчас | высоко | человек |
-| С13 | В authorized_keys только известные ключи, ключ деплоя урезан | высоко | человек |
-| С14 | Нет тихих путей к root | высоко | человек |
-| С15 | Базы, Redis и панели не торчат наружу и спрашивают пароль | критично | человек, агент |
-| С16 | (по желанию) Админка и SSH — только через частную сеть | средне | человек |
-| С17 | Изменения важных файлов видны | низко | человек |
+| С1 | You know whether SSH is under attack: how many IPs tried to log in | средне | человек |
+| С2 | App services do not run as root | критично | человек, агент |
+| С3 | SSH by key only, root login by password is closed | критично | человек |
+| С4 | Only the needed ports are open to the outside — over IPv4 and over IPv6 | высоко | человек |
+| С5 | The hosting panel firewall matches the server firewall | средне | человек |
+| С6 | Fail2Ban with the sshd rule, your IP in `ignoreip` | средне | человек |
+| С7 | CrowdSec with a firewall bouncer | средне | человек |
+| С8 | — removed from the checklist: Endlessh is «optional» in [server.md](../server.md) | — | — |
+| С9 | Backup copies are made before changes and there is a rollback command | высоко | человек |
+| С10 | Security updates install themselves, for third-party packages too | высоко | человек |
+| С11 | A Lynis audit once a month | низко | человек |
+| С12 | The server is not already hacked | высоко | человек |
+| С13 | Only known keys in authorized_keys, the deploy key is restricted | высоко | человек |
+| С14 | No quiet paths to root | высоко | человек |
+| С15 | Databases, Redis and panels are not exposed to the outside and require a password | критично | человек, агент |
+| С16 | (optional) Admin panels and SSH — only through a private network | средне | человек |
+| С17 | Changes to important files are visible | низко | человек |
 
-### 13. Бэкапы, мониторинг, реакция
+### 13. Backups, monitoring, response
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| М1 | Автобэкапы базы включены, восстановление проверено | высоко | человек |
-| М2 | Оповещения об ошибках и всплесках 401, 403, 429 | средне | человек |
-| М3 | — слит в Б1 | — | — |
-| М4 | В первую неделю проверено, что среди регистраций нет ботов | средне | человек |
-| М5 | Доступы людей под контролем, везде 2FA через приложение или ключ, не SMS | высоко | человек |
-| М6 | Есть план на утечку и взлом ([incident.md](../incident.md)) | высоко | человек |
-| М7 | Раз в месяц прочитаны бюллетени безопасности стека | средне | человек |
-| М8 | Приложение пишет журнал событий безопасности | высоко | агент |
-| М9 | Тревожные события приходят тебе сразу | высоко | агент, человек |
-| М10 | Внешний мониторинг: сайт жив, диск и процессор под присмотром | средне | человек |
-| М11 | Журналы хранятся дольше, чем у хостинга | средне | агент, человек |
-| М12 | Перебор id, подбор паролей и массовое чтение видны | средне | агент, staging |
-| М13 | Узнаёшь об утечке своих почт и ключей | низко | человек |
-| М14 | Копия базы, файлов и конфигов лежит вне сервера и аккаунта хостинга | высоко | агент, человек |
-| М15 | Бэкап нельзя удалить ключом, которым его пишут | высоко | человек |
-| М16 | Копии зашифрованы, пароль хранится отдельно, есть точки за 1–3 месяца | высоко | человек |
-| М17 | Несделанный бэкап виден, восстановление проверяется | средне | человек |
-| М18 | Сервис можно поднять с нуля | средне | человек |
-| М19 | Есть рубильники на случай атаки | высоко | агент, человек |
-| М20 | Учебная тревога раз в полгода | низко | человек |
+| М1 | Automatic database backups enabled, restore tested | высоко | человек |
+| М2 | Alerts on errors and spikes of 401, 403, 429 | средне | человек |
+| М3 | — merged into Б1 | — | — |
+| М4 | Checked: no bots among sign-ups in the first week | средне | человек |
+| М5 | People's access is under control, 2FA everywhere via an app or a key, not SMS | высоко | человек |
+| М6 | There is a plan for a leak and a breach ([incident.md](../incident.md)) | высоко | человек |
+| М7 | Security bulletins for your stack are read once a month | средне | человек |
+| М8 | The app writes a security event log | высоко | агент |
+| М9 | Alarming events reach you right away | высоко | агент, человек |
+| М10 | External monitoring: the site is alive, disk and CPU are watched | средне | человек |
+| М11 | Logs are kept longer than the hosting keeps them | средне | агент, человек |
+| М12 | Id enumeration, password guessing and mass reading are visible | средне | агент, staging |
+| М13 | You find out about leaks of your emails and keys | низко | человек |
+| М14 | A copy of the database, files and configs is stored outside the server and the hosting account | высоко | агент, человек |
+| М15 | The backup cannot be deleted with the key that writes it | высоко | человек |
+| М16 | Copies are encrypted, the password is stored separately, there are restore points from 1–3 months back | высоко | человек |
+| М17 | A missed backup is visible, restore is tested | средне | человек |
+| М18 | The service can be rebuilt from scratch | средне | человек |
+| М19 | There are kill switches in case of an attack | высоко | агент, человек |
+| М20 | A fire drill every six months | низко | человек |
 
-### 14. Проверка атакой на себя
+### 14. Checking by attacking yourself
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| Т1 | Полный аудит кода, дважды, с отчётом | высоко | агент |
-| Т2 | Каждое исправление проверено повтором | высоко | агент |
-| Т3 | Ручная атака по 12 пунктам на staging | высоко | staging |
-| Т4 | После каждой выкладки — пассивная проверка живого сайта | средне | скрипт |
-| Т5 | Раз в квартал — ИИ-пентестер на staging | средне | staging |
+| Т1 | Full code audit, twice, with a report | высоко | агент |
+| Т2 | Every fix is verified by a repeat check | высоко | агент |
+| Т3 | Manual 12-point attack on staging | высоко | staging |
+| Т4 | Passive check of the live site after every deploy | средне | скрипт |
+| Т5 | Once a quarter — an AI pentester on staging | средне | staging |
 
-### 15. Если твой продукт — Telegram-бот / Mini App (необязательная)
+### 15. If your product is a Telegram bot / Mini App (optional)
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| ТГ1 | Сервер проверяет `hash` из `initData`, `initDataUnsafe` не решает ничего | критично | агент, staging |
-| ТГ2 | `auth_date` свежий, дальше своя короткая сессия | высоко | агент, staging |
-| ТГ3 | Подписку на канал проверяет сервер через `getChatMember` | критично | агент, staging |
-| ТГ4 | Контент отдаёт только API после проверок, файлы — по подписанным ссылкам | критично | агент, staging |
-| ТГ5 | Вебхук проверяет `secret_token`, идемпотентен, токена нет в адресе | высоко | агент, staging |
-| ТГ6 | Токен бота только на сервере, есть план замены | критично | скрипт, агент |
-| ТГ7 | `frame-ancestors https://web.telegram.org`, без `X-Frame-Options` | средне | скрипт |
-| ТГ8 | Сессия Mini App не зависит от кук | средне | агент, человек |
-| ТГ9 | Лимит запросов по `user.id`, рассылки растянуты | средне | агент |
-| ТГ10 | `initData` и токены не пишутся в журналы | высоко | агент |
-| ТГ11 | У бота есть политика конфиденциальности | средне | человек |
-| ТГ12 | Вход на сайт через бота по ссылке `/start <токен>`: одноразовый, короткий, привязан к браузеру, с подтверждением в боте | высоко | агент, staging |
-| ТГ13 | Параметры `start` и `startapp` ничего не делают сами | высоко | агент, staging |
-| ТГ14 | Твой аккаунт Telegram защищён: через него управляют всеми ботами | критично | человек |
-| ТГ15 | Бот под наблюдением: жив и не угнан | средне | агент, человек |
-| ТГ16 | Двойники бота и канала | средне | человек |
+| ТГ1 | The server checks the `hash` from `initData`, `initDataUnsafe` decides nothing | критично | агент, staging |
+| ТГ2 | `auth_date` is fresh, then your own short session | высоко | агент, staging |
+| ТГ3 | The server checks the channel subscription via `getChatMember` | критично | агент, staging |
+| ТГ4 | Content is served only by the API after the checks, files — via signed links | критично | агент, staging |
+| ТГ5 | The webhook checks `secret_token`, is idempotent, the token is not in the URL | высоко | агент, staging |
+| ТГ6 | The bot token is only on the server, there is a replacement plan | критично | скрипт, агент |
+| ТГ7 | `frame-ancestors https://web.telegram.org`, without `X-Frame-Options` | средне | скрипт |
+| ТГ8 | The Mini App session does not depend on cookies | средне | агент, человек |
+| ТГ9 | Request limit per `user.id`, broadcasts are spread over time | средне | агент |
+| ТГ10 | `initData` and tokens are not written to logs | высоко | агент |
+| ТГ11 | The bot has a privacy policy | средне | человек |
+| ТГ12 | Sign-in to the site via the bot with a `/start <токен>` link: single-use, short-lived, bound to the browser, with confirmation in the bot | высоко | агент, staging |
+| ТГ13 | The `start` and `startapp` parameters do nothing by themselves | высоко | агент, staging |
+| ТГ14 | Your Telegram account is protected: all your bots are managed through it | критично | человек |
+| ТГ15 | The bot is monitored: alive and not hijacked | средне | агент, человек |
+| ТГ16 | Look-alikes of the bot and the channel | средне | человек |
 
-### 16. Домен и почта
+### 16. Domain and mail
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| ДП1 | У домена есть SPF и DMARC | высоко | скрипт, человек |
-| ДП2 | Домены без почты явно запрещают её подделку (если у домена нет почты) | средне | скрипт |
-| ДП3 | Письма подписаны DKIM твоего домена | средне | человек |
-| ДП4 | Двойники домена и сертификаты на твоё имя под присмотром | средне | человек |
-| ДП5 | CAA-запись пускает только свои центры сертификации | низко | скрипт |
-| ДП6 | Домен защищён у регистратора и не истечёт | высоко | скрипт, человек |
-| ДП7 | Узнаёшь, что сайт склонировали для фишинга | низко | агент, человек |
+| ДП1 | The domain has SPF and DMARC | высоко | скрипт, человек |
+| ДП2 | Domains without mail explicitly forbid forging it (if the domain has no mail) | средне | скрипт |
+| ДП3 | Emails are signed with your domain's DKIM | средне | человек |
+| ДП4 | Lookalike domains and certificates in your name are watched | средне | человек |
+| ДП5 | The CAA record lets in only your own certificate authorities | низко | скрипт |
+| ДП6 | The domain is protected at the registrar and will not expire | высоко | скрипт, человек |
+| ДП7 | You find out that the site was cloned for phishing | низко | агент, человек |
 
-### 17. Злоупотребления: угон аккаунтов, бонусы, краденые карты
+### 17. Abuse: account takeover, bonuses, stolen cards
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| ЗЛ1 | Угон аккаунтов пользователей замечают и тормозят | высоко | агент, staging |
-| ЗЛ2 | Одноразовые почты и «тот же человек — новый аккаунт» (если бесплатный лимит выдаётся на аккаунт) | средне | агент, staging |
-| ЗЛ3 | Пробный период — один на человека (если есть пробный период) | средне | агент, staging, человек |
-| ЗЛ4 | Оплату не используют для проверки краденых карт (если принимаешь карты) | высоко | агент, человек |
-| ЗЛ5 | SMS не накачивают счёт (если шлёшь SMS) | высоко | агент, человек |
-| ЗЛ6 | Бонусы за приглашения не накручивают (если есть реферальная программа или бонусы) | средне | агент, staging |
-| ЗЛ7 | Платный контент не выкачивают целиком (если продаёшь доступ к контенту или данным) | средне | агент |
-| ЗЛ8 | Один платный аккаунт не раздают на всех (если подписка на одного человека) | низко | агент |
+| ЗЛ1 | Takeover of users' accounts is noticed and slowed down | высоко | агент, staging |
+| ЗЛ2 | Disposable emails and «same person — new account» (if the free limit is given per account) | средне | агент, staging |
+| ЗЛ3 | One trial period per person (if there is a trial period) | средне | агент, staging, человек |
+| ЗЛ4 | Payments are not used to test stolen cards (if you accept cards) | высоко | агент, человек |
+| ЗЛ5 | SMS do not pump up the bill (if you send SMS) | высоко | агент, человек |
+| ЗЛ6 | Invitation bonuses are not gamed (if there is a referral program or bonuses) | средне | агент, staging |
+| ЗЛ7 | Paid content is not downloaded in full (if you sell access to content or data) | средне | агент |
+| ЗЛ8 | One paid account is not shared with everyone (if a subscription is for one person) | низко | агент |
 
-### 18. Приманки (по желанию)
+### 18. Decoys (optional)
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| ЛВ1 | Ключ-приманка среди настоящих секретов | средне | человек |
-| ЛВ2 | Строка-приманка в базе пользователей | средне | агент, человек |
-| ЛВ3 | Ключ-приманка внутри продукта | низко | агент, человек |
-| ЛВ4 | Документ-приманка у владельца | низко | человек |
-| ЛВ5 | Поле-ловушка в публичных формах | низко | агент, человек |
+| ЛВ1 | A decoy key among the real secrets | средне | человек |
+| ЛВ2 | A decoy row in the users database | средне | агент, человек |
+| ЛВ3 | A decoy key inside the product | низко | агент, человек |
+| ЛВ4 | A decoy document with the owner | низко | человек |
+| ЛВ5 | A trap field in public forms | низко | агент, человек |
 
-### 19. Ты сам: фишинг, кража сессии, почта
+### 19. You yourself: phishing, session theft, mail
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| ВЛ1 | В кабинеты — только по закладке и через менеджер паролей | высоко | человек |
-| ВЛ2 | Для главных кабинетов — passkey или физический ключ | высоко | человек |
-| ВЛ3 | Не вводишь чужие коды устройств и не даёшь права незнакомым приложениям | высоко | человек |
-| ВЛ4 | На твоём компьютере нет стилера | высоко | человек |
-| ВЛ5 | В твоей почте нет чужих правил пересылки | высоко | человек |
+| ВЛ1 | Into dashboards — only from a bookmark and through a password manager | высоко | человек |
+| ВЛ2 | For the main dashboards — a passkey or a physical key | высоко | человек |
+| ВЛ3 | You do not enter other people's device codes and do not give rights to unknown apps | высоко | человек |
+| ВЛ4 | There is no stealer on your computer | высоко | человек |
+| ВЛ5 | Your email has no forwarding rules set by someone else | высоко | человек |
 
-### 20. Docker (необязательная)
+### 20. Docker (optional)
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| Н1 | Контейнер не получает ключей от сервера | критично | агент, человек |
-| Н2 | Права контейнера урезаны | средне | агент, человек |
-| Н3 | Docker и runc без известных побегов из контейнера | высоко | человек |
-| Н4 | Демон Docker настроен безопасно | высоко | человек |
-| Н5 | В образе нет секретов | критично | агент, человек |
-| Н6 | Образ проверен, база свежая и с версией | средне | агент |
+| Н1 | The container gets no keys to the server | критично | агент, человек |
+| Н2 | The container's rights are cut down | средне | агент, человек |
+| Н3 | Docker and runc without known container escapes | высоко | человек |
+| Н4 | The Docker daemon is configured safely | высоко | человек |
+| Н5 | No secrets in the image | критично | агент, человек |
+| Н6 | The image is scanned, the base is fresh and has a version | средне | агент |
 
-### 21. Мобильное приложение (необязательная)
+### 21. Mobile app (optional)
 
-| ID | Пункт | Важность | Чем |
+| ID | Item | Severity | By |
 |---|---|---|---|
-| МОБ1 | Токены в защищённом хранилище, секретов нет в сборке | высоко | агент |
-| МОБ2 | Ссылки в приложение (deep links) проверяют параметры | средне | агент, человек |
-| МОБ3 | Перед релизом — разбор сборки в MobSF | низко | человек |
+| МОБ1 | Tokens in secure storage, no secrets in the build | высоко | агент |
+| МОБ2 | Links into the app (deep links) validate their parameters | средне | агент, человек |
+| МОБ3 | Before a release — analyse the build in MobSF | низко | человек |
 
-## Ритм: что когда
+## Rhythm: what and when
 
-| Когда | Пункты |
+| When | Items |
 |---|---|
-| До запуска | все, что относятся к твоему стеку. Без своего VPS не нужна группа 12, без оплаты — 4, без ИИ — 6, без бота — 15, без своего домена — 16, без контейнеров — 20, без мобильного приложения — 21; группа 18 — по желанию |
-| После правок в оплате, новой платёжке или тарифе | скилл `besecurity-payments` и его тест-атаки |
-| Первые 7 дней | Т4, М1, М2, М4, О7, Б1, С1, М9, М10, М14, ДП1, ДП6, ВЛ5 |
-| Раз в месяц | Т1, Д1, Д2, Б1, К2, М5, М7, С11, О7, М17 (бэкап сделан), Д10, ВЛ5 |
-| Раз в квартал | К12 (плановая замена опасных ключей: база, платёжка, ИИ), Т5, М17 (восстановление из копии), К14 (список токенов), С13 |
-| Раз в полгода | М20 (учебная тревога) |
-| После каждой выкладки | Т4, К1 (хук сам), Д1 при новых пакетах |
+| Before launch | all that apply to your stack. Without your own VPS group 12 is not needed, without payments — 4, without AI — 6, without a bot — 15, without your own domain — 16, without containers — 20, without a mobile app — 21; group 18 is optional |
+| After changes to payments, a new payment provider or a new plan | the `besecurity-payments` skill and its test attacks |
+| First 7 days | Т4, М1, М2, М4, О7, Б1, С1, М9, М10, М14, ДП1, ДП6, ВЛ5 |
+| Once a month | Т1, Д1, Д2, Б1, К2, М5, М7, С11, О7, М17 (backup made), Д10, ВЛ5 |
+| Once a quarter | К12 (planned replacement of dangerous keys: database, payment provider, AI), Т5, М17 (restore from a copy), К14 (token list), С13 |
+| Every six months | М20 (fire drill) |
+| After every deploy | Т4, К1 (the hook does it), Д1 with new packages |
