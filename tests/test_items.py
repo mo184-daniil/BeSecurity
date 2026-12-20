@@ -21,15 +21,23 @@ def run(*args):
     return r.returncode, r.stdout
 
 
+
+# The checklist is being translated: each label may be Russian or English.
+LABELS = {"Должно быть": "Must be", "Как проверить": "How to check", "Как исправить": "How to fix", "Источник": "Source"}
+
+
+def forms(ru: str) -> tuple[str, str]:
+    return f"**{ru}:**", f"**{LABELS[ru]}:**"
+
 class ItemsTest(unittest.TestCase):
     def test_audit_drops_fix_and_sources(self):
         code, out = run("audit", "03")
         self.assertEqual(code, 0)
         self.assertIn("### П1 · ", out)
-        self.assertNotIn("**Должно быть:**", out)  # требование — в заголовке
-        self.assertIn("**Как проверить:**", out)
-        self.assertNotIn("**Как исправить:**", out)
-        self.assertNotIn("**Источник:**", out)
+        [self.assertNotIn(f, out) for f in forms("Должно быть")]  # требование — в заголовке
+        self.assertTrue(any(f in out for f in forms("Как проверить")))
+        [self.assertNotIn(f, out) for f in forms("Как исправить")]
+        [self.assertNotIn(f, out) for f in forms("Источник")]
         # пункт только для staging не печатается целиком, а перечисляется в конце группы
         self.assertNotIn("### П9 · ", out)
         self.assertRegex(out, r"Без чтения кода.*П9 \(staging\)")
@@ -45,7 +53,7 @@ class ItemsTest(unittest.TestCase):
         code, out = run("audit", "06")
         self.assertEqual(code, 0)
         i2 = out.split("### И2 · ", 1)[1].split("\n### ", 1)[0]
-        self.assertIn("**Должно быть:**", i2)  # «Как проверить» у И2 — только staging
+        self.assertTrue(any(f in i2 for f in forms("Должно быть")))  # «Как проверить» у И2 — только staging
 
     def test_ids_lists_groups_by_who_checks(self):
         code, out = run("ids", "14", "19")
@@ -59,17 +67,17 @@ class ItemsTest(unittest.TestCase):
     def test_fix_keeps_only_fix(self):
         code, out = run("fix", "П2", "Б1")
         self.assertEqual(code, 0)
-        self.assertEqual(out.count("**Как исправить:**"), 2)
-        self.assertNotIn("**Как проверить:**", out)  # плану нужна только правка
-        self.assertNotIn("**Должно быть:**", out)
-        self.assertNotIn("**Источник:**", out)
+        self.assertEqual(sum(out.count(f) for f in forms("Как исправить")), 2)
+        [self.assertNotIn(f, out) for f in forms("Как проверить")]  # плану нужна только правка
+        [self.assertNotIn(f, out) for f in forms("Должно быть")]
+        [self.assertNotIn(f, out) for f in forms("Источник")]
 
     def test_show_whole_item_without_sources(self):
         code, out = run("show", "П1")
         self.assertEqual(code, 0)
-        for part in ("**Должно быть:**", "**Как проверить:**", "**Как исправить:**"):
-            self.assertIn(part, out)
-        self.assertNotIn("**Источник:**", out)
+        for part in ("Должно быть", "Как проверить", "Как исправить"):
+            self.assertTrue(any(f in out for f in forms(part)), part)
+        [self.assertNotIn(f, out) for f in forms("Источник")]
         self.assertNotIn("### П2 · ", out)
 
     def test_unknown_id_and_group(self):
