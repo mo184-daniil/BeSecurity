@@ -18,9 +18,9 @@ from urllib.parse import unquote
 
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 # "[file.md](file.md), раздел 2.5" / "разделы 1 и 13" / "разделы 5, 6, 14"
-SECREF = re.compile(r"\]\(([^)\s]+\.md)\)\s*,\s*раздел(?:ы)?\s+([\d.]+(?:\s*(?:,|и|–)\s*[\d.]+)*)")
+SECREF = re.compile(r"\]\(([^)\s]+\.md)\)\s*,\s*(?:раздел(?:ы)?|sections?)\s+([\d.]+(?:\s*(?:,|и|and|–)\s*[\d.]+)*)")
 # "[file.md](file.md), «Название»" / "[file.md](file.md) и заполни раздел «Название»" (в той же фразе)
-NAMEREF = re.compile(r"\]\(([^)\s#]+\.md)\)\)?(?:,\s*|[^\[\].;\n]{0,40}?\bраздел[аеуы]?\s+)«([^»]+)»")
+NAMEREF = re.compile(r"\]\(([^)\s#]+\.md)\)\)?(?:,\s*|[^\[\].;\n]{0,40}?\b(?:раздел[аеуы]?|sections?)\s+)«([^»]+)»")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$", re.M)
 
 

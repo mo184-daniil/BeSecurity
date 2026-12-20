@@ -32,8 +32,22 @@ CHECK = os.path.join(KIT, "knowledge", "checklist")
 HEAD = re.compile(r"^### (\S+) · ")
 LABEL = re.compile(r"^- \*\*([^*]+?)[.:]?\*\*")
 LIMIT = 28000  # терминал агента обрезает вывод длиннее ~30 000 знаков
-DROP_ALWAYS = ("Как исправить", "Источник")
-DROP_IN_AUDIT = DROP_ALWAYS + ("Должно быть",)  # требование — в заголовке, проверка — в «Как проверить»
+# Labels in Russian and in English: the checklist is being translated, both forms must work.
+FIX = ("Как исправить", "How to fix")
+CHECK_LABEL = ("Как проверить", "How to check")
+SOURCE = ("Источник", "Source")
+DROP_ALWAYS = FIX + SOURCE
+DROP_IN_AUDIT = DROP_ALWAYS + ("Должно быть", "Must be")  # требование — в заголовке, проверка — в «Как проверить»
+
+
+def merged(head: str) -> bool:
+    """Item merged into another one: «— слит в Л1» or «— merged into Л1»."""
+    return "слит в" in head or "merged into" in head
+
+
+def by_agent(how: str) -> bool:
+    """Column «Чем» / "By" of INDEX.md says the agent checks the item."""
+    return "агент" in how or "agent" in how.lower()
 
 
 def read(path: str) -> str:
@@ -113,17 +127,17 @@ def cmd_audit(args: list[str]) -> int:
         pre, items = split(files[g])
         print(pre.split("\n", 1)[0])  # заголовок группы
         rest = pre.split("\n", 1)[1].strip() if "\n" in pre else ""
-        rest = "\n".join(l for l in rest.splitlines() if not l.startswith("> Источник"))
+        rest = "\n".join(l for l in rest.splitlines() if not l.startswith(tuple("> " + s for s in SOURCE)))
         if rest:
             print(rest)
         other = []
         for iid, lines in items:
-            if "слит в" in lines[0]:
+            if merged(lines[0]):
                 continue
             how = chem.get(iid, "агент")
-            if "агент" in how:
-                check = "\n".join(sections(lines, keep=("Как проверить",))[1:])
-                hints = "`" in check or "гент" in check
+            if by_agent(how):
+                check = "\n".join(sections(lines, keep=CHECK_LABEL)[1:])
+                hints = "`" in check or "гент" in check or "agent" in check.lower()
                 print()
                 print("\n".join(sections(lines, drop=DROP_IN_AUDIT if hints else DROP_ALWAYS)))
             else:
@@ -149,7 +163,7 @@ def cmd_list(args: list[str]) -> int:
         pre, items = split(files[g])
         by: dict[str, list[str]] = {}
         for iid, lines in items:
-            if "слит в" not in lines[0]:
+            if not merged(lines[0]):
                 by.setdefault(chem.get(iid, "агент"), []).append(iid)
         title = pre.split("\n", 1)[0].lstrip("# ")
         print(f"{title}: " + "; ".join(f"{how} — {', '.join(ids)}" for how, ids in by.items()))
@@ -198,8 +212,8 @@ def run(argv: list[str]) -> int:
     if argv[0] == "ids":
         return cmd_list(ids)
     if argv[0] == "fix":
-        return cmd_ids(ids, keep=("Как исправить",))
-    return cmd_ids(ids, drop=("Источник",))
+        return cmd_ids(ids, keep=FIX)
+    return cmd_ids(ids, drop=SOURCE)
 
 
 if __name__ == "__main__":
